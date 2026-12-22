@@ -23,7 +23,6 @@
 #include <experimental/filesystem>
 #include <stdlib.h>
 #include <algorithm>
-#include <simdjson.h>
 #include <ft2build.h>
 #include FT_FREETYPE_H 
 #include FT_GLYPH_H

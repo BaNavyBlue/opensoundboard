@@ -1,6 +1,6 @@
 #OBJS specifies which files to compile as part of the project
 MAIN = sb.cpp
-SRC = ./src/glad.c ./src/simdjson.cpp button.cpp opt_window.cpp opt_field.cpp save_config.cpp
+SRC = ./src/glad.c button.cpp opt_window.cpp opt_field.cpp save_config.cpp
 
 
 OBJS = $(MAIN) $(SRC)
