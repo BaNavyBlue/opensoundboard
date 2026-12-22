@@ -11,7 +11,8 @@
 //#include "opt_field.h"
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h> 
-#include "save_config.h"
+#include "layout.h"
+#include "file_dialog.h"
 #include "viewport.h"
 //#include "shaderx.h"
 
@@ -87,6 +88,7 @@ extern bool quit = false;
 extern bool esc_button = false;
 extern bool button_window = false;
 extern int button_win_ID = -1;
+FIELD_TYPE menu_request = NONE;
 
 std::map<char, Character> Characters;
 
@@ -223,23 +225,13 @@ int main(){
         button.counterLock = data.counterLock; // give address of mutex to buttons
         button.ButtonID = &ButtonID; // vector for counter thread
 
+        // One color per column: purple, blue, teal, green, yellow, red
+        button.Button_Color = default_button_color(i);
         if(i % 6 == 0){
             position.x = -5.45f + h_spacing;
-            button.Button_Color = glm::vec3(0.3f, 0.0f,0.3f); // Purple
             if(i != 0){
                 position.y -= 3*(vert_off_model + 2 * v_spacing);
             }
-    
-        }else if(i % 6 == 1){
-            button.Button_Color = glm::vec3(0.0f, 0.0f, 0.3f); // Blue
-        }else if(i % 6 == 2){
-            button.Button_Color = glm::vec3(0.0f, 0.3f, 0.3f); // Teal/Cyan
-        }else if(i % 6 == 3){
-            button.Button_Color = glm::vec3(0.0f, 0.3f, 0.0f); // Green
-        }else if(i % 6 == 4){
-            button.Button_Color = glm::vec3(0.3f, 0.3f, 0.0f); // Yellow
-        }else if(i % 6 == 5){
-            button.Button_Color = glm::vec3(0.3f, 0.0f, 0.0f); // Red
         }
         
 
@@ -347,100 +339,25 @@ int main(){
 
     SDL_Thread* threadID = SDL_CreateThread( counting_thread, "MagicThread", (void*)&data );
     
+    // The board's starting sounds.
+    struct StarterSound { const char *path; const char *label; };
+    const StarterSound starter[] = {
+        { "samples/low.wav",              "low.wav" },
+        { "samples/medium.wav",           "medium.wav" },
+        { "samples/high.wav",             "high.wav" },
+        { "samples/GMILF.wav",            "GMILF.wav" },
+        { "samples/WhyDidYouLeaveMe.wav", "WhyDidYou" },
+        { "samples/cancer.wav",           "cancer.wav" },
+        { "samples/HamburgerPrease.wav",  "HmbrgerPreas" },
+        { "samples/WowIE.wav",            "WowIE" },
+        { "samples/NoticeMe.wav",         "NoticeMe" },
+    };
     printf("Loading Samples\n");
-    button_vec[0].samplePath = "samples/low.wav";
-    button_vec[0].sample = Mix_LoadWAV(button_vec[0].samplePath.c_str());
-    button_vec[0].label = "low.wav";
-    button_vec[0].Button_Window->fields[0].label = button_vec[0].label;
-    button_vec[0].sampleDuration = ((float)button_vec[0].sample->alen) / BYTES_S;
-    
-    if( button_vec[0].sample == NULL )
-	{
-		printf( "Failed to load! SDL_mixer Error: %s\n", Mix_GetError() );
-		//success = false;
-	}
-    button_vec[1].samplePath = "samples/medium.wav";
-    button_vec[1].sample = Mix_LoadWAV(button_vec[1].samplePath.c_str());
-    button_vec[1].label = "medium.wav";
-    button_vec[1].Button_Window->fields[0].label = button_vec[1].label;
-    button_vec[1].sampleDuration = ((float)button_vec[1].sample->alen) / BYTES_S;
-    if( button_vec[1].sample == NULL )
-	{
-		printf( "Failed to load! SDL_mixer Error: %s\n", Mix_GetError() );
-		//success = false;
-	}
-    button_vec[2].samplePath = "samples/high.wav";
-    button_vec[2].sample = Mix_LoadWAV(button_vec[2].samplePath.c_str());
-    button_vec[2].label = "high.wav";
-    button_vec[2].Button_Window->fields[0].label = button_vec[2].label;
-    button_vec[2].sampleDuration = ((float)button_vec[2].sample->alen) / BYTES_S;
-    if( button_vec[2].sample == NULL )
-	{
-		printf( "Failed to load! SDL_mixer Error: %s\n", Mix_GetError() );
-		//success = false;
-	}
-    button_vec[3].samplePath = "samples/GMILF.wav";
-    button_vec[3].sample = Mix_LoadWAV(button_vec[3].samplePath.c_str());
-    button_vec[3].label = "GMILF.wav";
-    button_vec[3].Button_Window->fields[0].label = button_vec[3].label;
-    button_vec[3].sampleDuration = ((float)button_vec[3].sample->alen) / BYTES_S;
-    if( button_vec[3].sample == NULL )
-	{
-		printf( "Failed to load! SDL_mixer Error: %s\n", Mix_GetError() );
-		//success = false;
-	}
-    button_vec[4].samplePath = "samples/WhyDidYouLeaveMe.wav";
-    button_vec[4].sample = Mix_LoadWAV(button_vec[4].samplePath.c_str());
-    button_vec[4].label = "WhyDidYou";
-    button_vec[4].Button_Window->fields[0].label = button_vec[4].label;
-    button_vec[4].sampleDuration = ((float)button_vec[4].sample->alen) / BYTES_S;
-    if( button_vec[4].sample == NULL )
-	{
-		printf( "Failed to load! SDL_mixer Error: %s\n", Mix_GetError() );
-		//success = false;
-    
-	}
-    button_vec[5].samplePath = "samples/cancer.wav";
-    button_vec[5].sample = Mix_LoadWAV(button_vec[5].samplePath.c_str());
-    button_vec[5].label = "cancer.wav";
-    button_vec[5].Button_Window->fields[0].label = button_vec[5].label;
-    button_vec[5].sampleDuration = ((float)button_vec[5].sample->alen) / BYTES_S;
-    if( button_vec[5].sample == NULL )
-	{
-		printf( "Failed to load! SDL_mixer Error: %s\n", Mix_GetError() );
-		//success = false;
-	}
-    button_vec[6].samplePath = "samples/HamburgerPrease.wav";
-    button_vec[6].sample = Mix_LoadWAV(button_vec[6].samplePath.c_str());
-    button_vec[6].label = "HmbrgerPreas";
-    button_vec[6].Button_Window->fields[0].label = button_vec[6].label;
-    button_vec[6].sampleDuration = ((float)button_vec[6].sample->alen) / BYTES_S;
-    if( button_vec[6].sample == NULL )
-	{
-		printf( "Failed to load! SDL_mixer Error: %s\n", Mix_GetError() );
-		//success = false;
-	}
-    button_vec[7].samplePath = "samples/WowIE.wav";
-    button_vec[7].sample = Mix_LoadWAV(button_vec[7].samplePath.c_str());
-    button_vec[7].label = "WowIE";
-    button_vec[7].Button_Window->fields[0].label = button_vec[7].label;
-    button_vec[7].sampleDuration = ((float)button_vec[7].sample->alen) / BYTES_S;
-    if( button_vec[7].sample == NULL )
-	{
-		printf( "Failed to load! SDL_mixer Error: %s\n", Mix_GetError() );
-		//success = false;
-	}
-    button_vec[8].samplePath = "samples/NoticeMe.wav";
-    button_vec[8].sample = Mix_LoadWAV(button_vec[8].samplePath.c_str());
-    button_vec[8].label = "NoticeMe";
-    button_vec[8].Button_Window->fields[0].label = button_vec[8].label;
-    button_vec[8].sampleDuration = ((float)button_vec[8].sample->alen) / BYTES_S;
-    if( button_vec[8].sample == NULL )
-	{
-		printf( "Failed to load! SDL_mixer Error: %s\n", Mix_GetError() );
-		//success = false;
-	}
-    printf("done loating samples\n");
+    for(std::size_t i = 0; i < sizeof(starter) / sizeof(starter[0]); i++){
+        button_vec[i].label = starter[i].label;
+        button_vec[i].set_sample(starter[i].path);   // prints why if it can't
+    }
+    printf("done loading samples\n");
 
     glm::mat4 projectionTTF = glm::ortho(0.0f, (float)SCREEN_WIDTH, 0.0f, (float)SCREEN_HEIGHT);
     shader.use();
@@ -493,6 +410,30 @@ int main(){
     int x = 0, y = 0;
     char thisword[9] = { (char)181, 'B', 'i', 'z', 'q', 'i', 't','!', '\0'};
     button_vec[0].label = thisword;
+
+    // Layouts (NEW, SAVE and LOAD on the Esc menu) and the status line that
+    // says how they went.
+    std::string dialog_path;    // where the next layout dialog starts: the last layout saved or loaded
+    std::string status_text;    // Latin-1, ready to draw
+    glm::vec3 status_color(0.6f, 0.8f, 0.6f);
+    Uint32 status_until = 0;
+    auto show_status = [&](const std::string &message, bool ok){
+        status_text = utf8_to_latin1(message);
+        status_color = ok ? glm::vec3(0.6f, 0.8f, 0.6f) : glm::vec3(1.0f, 0.5f, 0.3f);
+        status_until = SDL_GetTicks() + 6000;
+        gRenderQuad = true;
+    };
+    // Save As suggests the last layout's file, or layout.json in the folder
+    // the board runs from; Open starts in that file's folder.
+    auto dialog_start = [&](bool save){
+        std::string path = dialog_path;
+        if(path.empty()){
+            char cwd[4096];
+            path = std::string(getcwd(cwd, sizeof(cwd)) ? cwd : ".") + "/layout.json";
+        }
+        return save ? path : path.substr(0, path.find_last_of('/') + 1);
+    };
+
     //While application is running
     while( !quit )
     {
@@ -503,6 +444,41 @@ int main(){
             if( e.type == SDL_QUIT )
             {
                 quit = true;
+            }
+
+            //A layout file dialog (SAVE or LOAD on the Esc menu) closed
+            if( e.type == file_dialog_event() )
+            {
+                FileDialogResult *result = (FileDialogResult*)e.user.data1;
+                if( !result->error.empty() )
+                {
+                    printf( "%s\n", result->error.c_str() );
+                    show_status( result->error, false );
+                }
+                else if( result->chosen )
+                {
+                    std::string message;
+                    bool ok;
+                    if( result->purpose == SAVE )
+                    {
+                        ok = save_layout( button_vec, result->path, message );
+                    }
+                    else
+                    {
+                        ok = load_layout( button_vec, result->path, message );
+                        if( ok )
+                        {
+                            button_window = false;
+                            button_win_ID = -1;
+                        }
+                    }
+                    if( ok )
+                    {
+                        dialog_path = result->path;
+                    }
+                    show_status( message, ok );
+                }
+                delete result;
             }
 
             //Window resized, moved to another display or uncovered
@@ -554,6 +530,9 @@ int main(){
             if(e.type == SDL_KEYDOWN){
                 if(e.key.keysym.sym == SDLK_ESCAPE){
                     esc_button = !esc_button;
+                    if(!esc_button){
+                        esc_window.clear_hover();
+                    }
                 }
             }
             if(esc_button){
@@ -570,6 +549,35 @@ int main(){
             }
             for(int i = 0; i < 60; i++){
                 button_vec[i].handleEvent(&e, x, y);
+            }
+        }
+
+        // NEW, SAVE or LOAD was clicked on the Esc menu
+        if(menu_request != NONE){
+            FIELD_TYPE request = menu_request;
+            menu_request = NONE;
+            // Close the menu, to show the board (and the dialog)
+            esc_button = false;
+            esc_window.clear_hover();
+            gRenderQuad = true;
+            if(request == NEW){
+                clear_layout(button_vec);
+                button_window = false;
+                button_win_ID = -1;
+                // Don't suggest saving the new board over the last layout
+                if(!dialog_path.empty()){
+                    dialog_path = dialog_path.substr(0, dialog_path.find_last_of('/') + 1) + "layout.json";
+                }
+                show_status("New board", true);
+            } else {
+                bool save = (request == SAVE);
+                if(file_dialog_open()){
+                    show_status("A file dialog is already open", false);
+                } else if(!file_dialog_start(request, save,
+                                             save ? "Save sound board layout" : "Load sound board layout",
+                                             dialog_start(save), "Sound board layouts (*.json) | *.json")){
+                    show_status("Can't open a file dialog", false);
+                }
             }
         }
 
@@ -614,6 +622,9 @@ int main(){
             sprintf(time_str, "Time Elapsed:\n %d:%02d::%02d", data.minutes, data.seconds, data.Hundredths);
             SDL_UnlockMutex(data.counterLock);
             RenderText(&shader, time_str, 1080.0f, 14.0f, 0.125f, glm::vec3(0.3, 0.7f, 0.9f));
+            if(!status_text.empty() && !SDL_TICKS_PASSED(SDL_GetTicks(), status_until)){
+                RenderText(&shader, status_text, 400.0f, 14.0f, 0.15f, status_color);
+            }
 
 
             gRenderQuad = false;
@@ -624,6 +635,8 @@ int main(){
         SDL_GL_SwapWindow( gWindow );
     }
     //FT_Done_Face(face);
+    //Close a layout dialog left open
+    file_dialog_close();
     //Destroy the mutex
     SDL_WaitThread(threadID, NULL);
     //SDL_WaitThread(txtThreadID, NULL);

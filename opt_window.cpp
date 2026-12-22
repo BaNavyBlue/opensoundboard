@@ -275,6 +275,17 @@ void OPT_WINDOW::set_field_values()
     }
 }
 
+void OPT_WINDOW::clear_hover()
+{
+    for(std::size_t i = 0; i < fields.size(); i++){
+        if(fields[i].prev_visit || fields[i].MOE != 0.0f){
+            fields[i].MOE = 0.0f;
+            fields[i].prev_visit = false;
+            fields[i].init_field();
+        }
+    }
+}
+
 void OPT_WINDOW::calc_bound_box()
 {
     glm::vec4 TL = projection * model * TL_Corner; 

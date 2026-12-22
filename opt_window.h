@@ -31,6 +31,8 @@ class OPT_WINDOW{
         void handleEvent( SDL_Event* e, int &x, int &y );
         void set_field_values();
         void calc_bound_box();
+        // Unlight any field the mouse was over, for when the window closes.
+        void clear_hover();
     private:
         void init_window_body();
         void draw_window_body();

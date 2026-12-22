@@ -61,13 +61,13 @@ class BUTTON{
         unsigned int VAO_Body = 0, VBO_Body = 0, VAO_BACK = 0, VBO_BACK = 0, VAOTxt = 0, VBOTxt = 0;
         std::vector<unsigned int> VAOVect;
         std::map<char, Character> *Characters;
-        std::vector<countID> *ButtonID;
+        std::vector<countID> *ButtonID = NULL;
         OPT_WINDOW *Button_Window;
         bool prev_visit = false;
         int ID;
         float sampleDuration = 0.0f;
         float timeRemain = 0.0f;
-        SDL_mutex *counterLock;
+        SDL_mutex *counterLock = NULL;
 
         // Constructor
         BUTTON();
@@ -77,6 +77,14 @@ class BUTTON{
         void draw_button(/*glm::mat4 position*/);  
         void handleEvent( SDL_Event* e , int &x, int &y);
         void handleEvent(bool finished);
+
+        // Put the sound file at path on this button, in place of (and
+        // freeing) the one it had.  Returns false if it can't be loaded; the
+        // path is kept anyway, so saving the layout doesn't lose it.
+        // Call init_button() afterwards to redraw the button.
+        bool set_sample(const std::string &path);
+        // Take the sound off this button, stopping it if it's playing.
+        void clear_sample();
 
     private:
         void draw_back();

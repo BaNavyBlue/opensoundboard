@@ -21,7 +21,11 @@ for calling the filesystem if you're not specifying namespace alias's
 you will have to use std::experimental::filesystem to use any of the filesystem stuff.
 
 Besides needing OpenGL, you will need SDL2_mixer, SDL2_image, SDL2_ttf.
-you will also need the freetype2 library
+you will also need the freetype2 library, and nlohmann/json for saving layouts.
+Saving and loading layouts opens a file dialog with zenity, so have that installed too
+(most desktops already do).
+
+On Arch: sudo pacman -S nlohmann-json zenity
 
 
 sudo apt install libglm-dev
@@ -33,4 +37,12 @@ sudo apt-get install -y libsdl2-mixer-dev
 sudo apt-get install libsdl2-image-dev
 
 sudo apt-get install libsdl2-ttf-dev
+
+sudo apt-get install nlohmann-json3-dev zenity
+
+Layouts:
+
+Press Esc for the menu.  NEW empties the board, SAVE writes the board's labels, sounds
+and colors to a .json file, and LOAD reads one back.  The file has one line per button
+and can be edited by hand; layout.h describes the format.
 

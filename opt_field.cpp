@@ -357,6 +357,8 @@ void OPT_FIELD::handleEvent( SDL_Event* e, int &x, int &y )
                     SDL_UnlockMutex(counterLock);*/
                     if(TYPE == EXIT){
                         quit = true;
+                    } else if(TYPE == NEW || TYPE == SAVE || TYPE == LOAD){
+                        menu_request = TYPE;
                     }
                     //press = -0.05f;
                     //init_button();

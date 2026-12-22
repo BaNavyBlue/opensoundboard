@@ -7,6 +7,9 @@
 
 extern bool gRenderQuad;
 extern bool quit;
+// Set when NEW, SAVE or LOAD on the Esc menu is clicked, for the main loop to
+// carry out (it sets it back to NONE).
+extern FIELD_TYPE menu_request;
 
 class OPT_FIELD{
     public:

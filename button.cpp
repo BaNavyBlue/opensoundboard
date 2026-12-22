@@ -310,6 +310,58 @@ void BUTTON::draw_body()
     glDrawArrays(GL_TRIANGLES, 0, 54);  
 }
 
+bool BUTTON::set_sample(const std::string &path)
+{
+    clear_sample();
+    samplePath = path;
+    if(path.empty()){
+        return true;
+    }
+    // Open the file first: when it's missing, Mix_LoadWAV only says
+    // "NULL src", but SDL_RWFromFile says why.
+    SDL_RWops *file = SDL_RWFromFile(path.c_str(), "rb");
+    if(file == NULL){
+        printf("Can't open sample %s: %s\n", path.c_str(), SDL_GetError());
+        return false;
+    }
+    sample = Mix_LoadWAV_RW(file, 1);   // 1: closes the file
+    if(sample == NULL){
+        printf("Can't load sample %s: %s\n", path.c_str(), Mix_GetError());
+        return false;
+    }
+    sampleDuration = ((float)sample->alen) / BYTES_S;
+    return true;
+}
+
+void BUTTON::clear_sample()
+{
+    // Take this button off the counting thread's list of playing buttons.
+    if(counterLock != NULL){
+        SDL_LockMutex(counterLock);
+    }
+    if(ButtonID != NULL){
+        for(auto it = ButtonID->begin(); it != ButtonID->end(); ){
+            if(it->ID == &ID){
+                it = ButtonID->erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+    timeRemain = 0.0f;
+    playing = 0.0f;
+    if(counterLock != NULL){
+        SDL_UnlockMutex(counterLock);
+    }
+
+    if(sample != NULL){
+        Mix_FreeChunk(sample);   // also stops any channel playing it
+        sample = NULL;
+    }
+    samplePath.clear();
+    sampleDuration = 0.0f;
+}
+
 void BUTTON::handleEvent(bool finished)
 {
     SDL_LockMutex(counterLock);
