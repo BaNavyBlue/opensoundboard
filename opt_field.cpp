@@ -357,7 +357,8 @@ void OPT_FIELD::handleEvent( SDL_Event* e, int &x, int &y )
                     SDL_UnlockMutex(counterLock);*/
                     if(TYPE == EXIT){
                         quit = true;
-                    } else if(TYPE == NEW || TYPE == SAVE || TYPE == LOAD){
+                    } else if(TYPE == NEW || TYPE == SAVE || TYPE == LOAD ||
+                              TYPE == LABEL || TYPE == SAMPLE){
                         menu_request = TYPE;
                     }
                     //press = -0.05f;

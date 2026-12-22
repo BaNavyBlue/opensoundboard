@@ -6,6 +6,9 @@
 
 class BUTTON;
 
+// The widest label that fits across a button's face, in font pixels
+const unsigned int LABEL_WIDTH = 780;
+
 // pass time data to timer thread
 struct countID{
     int *ID;
@@ -83,6 +86,10 @@ class BUTTON{
         // path is kept anyway, so saving the layout doesn't lose it.
         // Call init_button() afterwards to redraw the button.
         bool set_sample(const std::string &path);
+        // Like set_sample, for a file someone just picked: names the button
+        // after the file and redraws it.  If the file can't be loaded, the
+        // button keeps the sound and label it had.
+        bool choose_sample(const std::string &path);
         // Take the sound off this button, stopping it if it's playing.
         void clear_sample();
 

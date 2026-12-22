@@ -13,6 +13,7 @@
 #include <stb_image.h> 
 #include "layout.h"
 #include "file_dialog.h"
+#include "text_box.h"
 #include "viewport.h"
 //#include "shaderx.h"
 
@@ -434,19 +435,44 @@ int main(){
         return save ? path : path.substr(0, path.find_last_of('/') + 1);
     };
 
+    // The name (top row) in a button's window
+    TEXT_BOX name_box(&window_shader, &shader, &Characters);
+    int name_slot = -1;         // the button being renamed
+
+    // Sample Select in a button's window
+    int sample_slot = -1;       // the button whose sound is being picked
+    std::string sample_folder;  // where the last sound was picked
+    char cwd_buf[4096];
+    // The folder the board runs from, ending in '/'
+    const std::string run_folder = std::string(getcwd(cwd_buf, sizeof(cwd_buf)) ? cwd_buf : ".") + "/";
+    // Start in the last folder picked from, or else the button's own sound's
+    // folder, or else samples/.
+    auto sample_start = [&](const BUTTON &button){
+        if(!sample_folder.empty()){
+            return sample_folder;
+        }
+        std::string path = button.samplePath.empty() ? "samples/" : button.samplePath;
+        if(path[0] != '/'){
+            path = run_folder + path;
+        }
+        return path.substr(0, path.find_last_of('/') + 1);
+    };
+
     //While application is running
     while( !quit )
     {
         //Handle events on queue
         while( SDL_PollEvent( &e ) != 0)
         {
+            bool close_button_window = false;
+
             //User requests quit
             if( e.type == SDL_QUIT )
             {
                 quit = true;
             }
 
-            //A layout file dialog (SAVE or LOAD on the Esc menu) closed
+            //A file dialog (SAVE, LOAD or Sample Select) closed
             if( e.type == file_dialog_event() )
             {
                 FileDialogResult *result = (FileDialogResult*)e.user.data1;
@@ -454,6 +480,21 @@ int main(){
                 {
                     printf( "%s\n", result->error.c_str() );
                     show_status( result->error, false );
+                }
+                else if( result->chosen && result->purpose == SAMPLE )
+                {
+                    std::string path = result->path;
+                    std::string name = path.substr( path.find_last_of('/') + 1 );
+                    sample_folder = path.substr( 0, path.find_last_of('/') + 1 );
+                    // Sounds under the board's folder get a relative path, so
+                    // layouts still work if the folder moves
+                    if( path.compare( 0, run_folder.size(), run_folder ) == 0 )
+                    {
+                        path = path.substr( run_folder.size() );
+                    }
+                    bool ok = button_vec[sample_slot].choose_sample( path );
+                    show_status( ok ? "Button " + std::to_string( sample_slot + 1 ) + " plays " + name
+                                    : "Can't load " + name + " as a sound", ok );
                 }
                 else if( result->chosen )
                 {
@@ -492,6 +533,16 @@ int main(){
                 gRenderQuad = true;
             }
 
+            //The name box takes all the input while it's open
+            if( name_box.is_open() )
+            {
+                if( name_box.handleEvent( &e, x, y ) == BOX_CONFIRMED )
+                {
+                    button_vec[name_slot].label = name_box.value();
+                }
+                continue;
+            }
+
             //Handle button option window
             if(button_window){
                 //Mouse is left of the button
@@ -519,6 +570,19 @@ int main(){
                     // check button window fields
                     for(std::size_t i = 0; i < button_vec[button_win_ID].Button_Window->fields.size(); i++){
                         button_vec[button_win_ID].Button_Window->fields[i].handleEvent(&e, x, y);
+                    }
+                    // Name or Sample Select: close the window, and note the button now,
+                    // before another event can change button_win_ID
+                    if(menu_request == LABEL){
+                        name_slot = button_win_ID;
+                        button_vec[button_win_ID].Button_Window->clear_hover();
+                        close_button_window = true;
+                    } else if(menu_request == SAMPLE){
+                        if(!file_dialog_open()){
+                            sample_slot = button_win_ID;
+                        }
+                        button_vec[button_win_ID].Button_Window->clear_hover();
+                        close_button_window = true;
                     }
                 }
                 if(!button_window){
@@ -550,9 +614,22 @@ int main(){
             for(int i = 0; i < 60; i++){
                 button_vec[i].handleEvent(&e, x, y);
             }
+            // Closed only now, so the click doesn't also play the button
+            // under the window
+            if(close_button_window){
+                button_window = false;
+                button_win_ID = -1;
+                if(menu_request == LABEL){
+                    menu_request = NONE;
+                    esc_button = false;
+                    esc_window.clear_hover();
+                    name_box.open("Name for button " + std::to_string(name_slot + 1),
+                                  button_vec[name_slot].label, LABEL_WIDTH);
+                }
+            }
         }
 
-        // NEW, SAVE or LOAD was clicked on the Esc menu
+        // NEW, SAVE or LOAD (Esc menu) or Sample Select (button window) was clicked
         if(menu_request != NONE){
             FIELD_TYPE request = menu_request;
             menu_request = NONE;
@@ -569,6 +646,15 @@ int main(){
                     dialog_path = dialog_path.substr(0, dialog_path.find_last_of('/') + 1) + "layout.json";
                 }
                 show_status("New board", true);
+            } else if(request == SAMPLE){
+                if(file_dialog_open()){
+                    show_status("A file dialog is already open", false);
+                } else if(!file_dialog_start(SAMPLE, false,
+                                             "Choose a sound for button " + std::to_string(sample_slot + 1),
+                                             sample_start(button_vec[sample_slot]),
+                                             "Sounds | *.wav *.WAV *.ogg *.mp3 *.flac")){
+                    show_status("Can't open a file dialog", false);
+                }
             } else {
                 bool save = (request == SAVE);
                 if(file_dialog_open()){
@@ -608,6 +694,9 @@ int main(){
             }
             if(button_window){
                 button_vec[button_win_ID].Button_Window->draw_window();
+            }
+            if(name_box.is_open()){
+                name_box.draw();
             }
             //test.draw_window();
             ourShader.use();

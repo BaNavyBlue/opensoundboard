@@ -1,5 +1,6 @@
 #include "button.h"
 #include "viewport.h"
+#include "layout.h"
 
 static int b_IDCnt = 0;
 
@@ -331,6 +332,36 @@ bool BUTTON::set_sample(const std::string &path)
     }
     sampleDuration = ((float)sample->alen) / BYTES_S;
     return true;
+}
+
+bool BUTTON::choose_sample(const std::string &path)
+{
+    std::string old_path = samplePath;
+    bool ok = set_sample(path);
+    if(ok){
+        // The file name without its folder or extension, cut to what fits
+        // across the button's face.
+        std::string name = path.substr(path.find_last_of('/') + 1);
+        size_t dot = name.find_last_of('.');
+        if(dot != std::string::npos && dot > 0){
+            name = name.substr(0, dot);
+        }
+        name = utf8_to_latin1(name);
+        unsigned int width = 0;
+        label.clear();
+        for(char c : name){
+            width += (*Characters)[c].Advance >> 6;
+            if(width > LABEL_WIDTH){
+                break;
+            }
+            label += c;
+        }
+    } else {
+        set_sample(old_path);
+    }
+    init_button();
+    gRenderQuad = true;
+    return ok;
 }
 
 void BUTTON::clear_sample()

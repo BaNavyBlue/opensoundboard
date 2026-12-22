@@ -46,3 +46,6 @@ Press Esc for the menu.  NEW empties the board, SAVE writes the board's labels, 
 and colors to a .json file, and LOAD reads one back.  The file has one line per button
 and can be edited by hand; layout.h describes the format.
 
+Right click a button and pick Sample Select to put a sound file on it, or click its name
+at the top of that window to rename it.
+
