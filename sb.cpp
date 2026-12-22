@@ -12,6 +12,7 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h> 
 #include "save_config.h"
+#include "viewport.h"
 //#include "shaderx.h"
 
 // camera * UNUSED *
@@ -504,6 +505,17 @@ int main(){
                 quit = true;
             }
 
+            //Window resized, moved to another display or uncovered
+            if( e.type == SDL_WINDOWEVENT )
+            {
+                if( e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
+                    e.window.event == SDL_WINDOWEVENT_DISPLAY_CHANGED )
+                {
+                    updateViewport( gWindow );
+                }
+                gRenderQuad = true;
+            }
+
             //Handle button option window
             if(button_window){
                 //Mouse is left of the button
@@ -553,7 +565,7 @@ int main(){
             else if( e.type == SDL_TEXTINPUT )
             {
                 
-                SDL_GetMouseState( &x, &y );
+                getLogicalMouseState( &x, &y );
                 handleKeys( e.text.text[ 0 ], x, y );
             }
             for(int i = 0; i < 60; i++){
@@ -646,8 +658,13 @@ bool init()
 		SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, 1 );
 		SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE );
 
-		//Create window
-		gWindow = SDL_CreateWindow( "Open Sound Board", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, SCREEN_WIDTH, SCREEN_HEIGHT, SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN );
+		//Create window, sized for the display's pixel density and resizable;
+		//the scene scales to whatever size it ends up (see viewport.h)
+		int winW, winH;
+		defaultWindowSize( 0, &winW, &winH );
+		printf( "Requested window size: %dx%d\n", winW, winH );
+		gWindow = SDL_CreateWindow( "Open Sound Board", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, winW, winH,
+		                            SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI );
 		if( gWindow == NULL )
 		{
 			printf( "Window could not be created! SDL Error: %s\n", SDL_GetError() );
@@ -655,6 +672,8 @@ bool init()
 		}
 		else
 		{
+			SDL_SetWindowMinimumSize( gWindow, SCREEN_WIDTH / 4, SCREEN_HEIGHT / 4 );
+
 			//Create context
 			gContext = SDL_GL_CreateContext( gWindow );
 			if( gContext == NULL )
@@ -679,6 +698,9 @@ bool init()
                     std::cout << "Failed to initialize GLAD" << std::endl;
                     return -1;
                 }
+
+                //Fit the scene to the window
+                updateViewport( gWindow );
 
 				//Use Vsync
 				if( SDL_GL_SetSwapInterval( 1 ) < 0 )

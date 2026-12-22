@@ -1,4 +1,5 @@
 #include "opt_field.h"
+#include "viewport.h"
 
 OPT_FIELD::OPT_FIELD()
 {
@@ -265,7 +266,7 @@ void OPT_FIELD::handleEvent( SDL_Event* e, int &x, int &y )
 	{
 		//Get mouse position
 		//int x, y;
-		SDL_GetMouseState( &x, &y );
+		getLogicalMouseState( &x, &y );
         //if(press < 0.0f){
         //    press = 0.0f;
         //    init_button(); 

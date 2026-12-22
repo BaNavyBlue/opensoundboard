@@ -1,4 +1,5 @@
 #include "button.h"
+#include "viewport.h"
 
 static int b_IDCnt = 0;
 
@@ -409,7 +410,7 @@ void BUTTON::handleEvent( SDL_Event* e, int &x, int &y)
 	if( e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP)
 	{
 		//Get mouse position
-		SDL_GetMouseState( &x, &y );
+		getLogicalMouseState( &x, &y );
         if(press < 0.0f){
             press = 0.0f;
             init_button(); 
