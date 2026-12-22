@@ -14,6 +14,7 @@
 #include "layout.h"
 #include "file_dialog.h"
 #include "text_box.h"
+#include "color_box.h"
 #include "viewport.h"
 //#include "shaderx.h"
 
@@ -439,6 +440,15 @@ int main(){
     TEXT_BOX name_box(&window_shader, &shader, &Characters);
     int name_slot = -1;         // the button being renamed
 
+    // Color in a button's window
+    COLOR_BOX color_box(&window_shader, &shader, &Characters);
+    int color_slot = -1;        // the button being colored
+    auto color_button = [&](glm::vec3 color){
+        button_vec[color_slot].Button_Color = color;
+        button_vec[color_slot].init_button();
+        gRenderQuad = true;
+    };
+
     // Sample Select in a button's window
     int sample_slot = -1;       // the button whose sound is being picked
     std::string sample_folder;  // where the last sound was picked
@@ -502,13 +512,18 @@ int main(){
                     bool ok;
                     if( result->purpose == SAVE )
                     {
+                        // Don't save a color that isn't confirmed yet
+                        if( color_box.is_open() ) color_button( color_box.original() );
                         ok = save_layout( button_vec, result->path, message );
+                        if( color_box.is_open() ) color_button( color_box.value() );
                     }
                     else
                     {
                         ok = load_layout( button_vec, result->path, message );
                         if( ok )
                         {
+                            // It was for a button of the old layout
+                            color_box.close();
                             button_window = false;
                             button_win_ID = -1;
                         }
@@ -543,6 +558,21 @@ int main(){
                 continue;
             }
 
+            //So does the color box; the button shows the color as it's picked
+            if( color_box.is_open() )
+            {
+                COLOR_BOX_RESULT picked = color_box.handleEvent( &e, x, y );
+                if( picked == COLOR_CHANGED )
+                {
+                    color_button( color_box.value() );
+                }
+                else if( picked == COLOR_CANCELLED )
+                {
+                    color_button( color_box.original() );
+                }
+                continue;
+            }
+
             //Handle button option window
             if(button_window){
                 //Mouse is left of the button
@@ -571,10 +601,14 @@ int main(){
                     for(std::size_t i = 0; i < button_vec[button_win_ID].Button_Window->fields.size(); i++){
                         button_vec[button_win_ID].Button_Window->fields[i].handleEvent(&e, x, y);
                     }
-                    // Name, Remove or Sample Select: close the window, and note the button now,
+                    // Name, Color, Remove or Sample Select: close the window, and note the button now,
                     // before another event can change button_win_ID
                     if(menu_request == LABEL){
                         name_slot = button_win_ID;
+                        button_vec[button_win_ID].Button_Window->clear_hover();
+                        close_button_window = true;
+                    } else if(menu_request == COLOR){
+                        color_slot = button_win_ID;
                         button_vec[button_win_ID].Button_Window->clear_hover();
                         close_button_window = true;
                     } else if(menu_request == REMOVE){
@@ -631,6 +665,12 @@ int main(){
                     esc_window.clear_hover();
                     name_box.open("Name for button " + std::to_string(name_slot + 1),
                                   button_vec[name_slot].label, LABEL_WIDTH);
+                } else if(menu_request == COLOR){
+                    menu_request = NONE;
+                    esc_button = false;
+                    esc_window.clear_hover();
+                    color_box.open("Color for button " + std::to_string(color_slot + 1),
+                                   button_vec[color_slot].Button_Color);
                 }
             }
         }
@@ -703,6 +743,9 @@ int main(){
             }
             if(name_box.is_open()){
                 name_box.draw();
+            }
+            if(color_box.is_open()){
+                color_box.draw();
             }
             //test.draw_window();
             ourShader.use();

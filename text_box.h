@@ -10,7 +10,7 @@
 #ifndef TEXT_BOX_H
 #define TEXT_BOX_H
 
-#include "My_Headers.h"
+#include "panel.h"
 
 enum TEXT_BOX_RESULT{
     BOX_EDITING = 0,
@@ -20,7 +20,6 @@ enum TEXT_BOX_RESULT{
 
 class TEXT_BOX{
     public:
-        // win_shader draws the box, text draws its text (in screen pixels)
         TEXT_BOX(Shader *win_shader, Shader *text, std::map<char, Character> *Chars);
         // start and the edited text are Latin-1, like the button labels.
         // Typing stops at max_width, in font pixels.
@@ -32,10 +31,7 @@ class TEXT_BOX{
         TEXT_BOX_RESULT handleEvent(SDL_Event *e, int &x, int &y);
         void draw();
     private:
-        Shader *shader;
-        Shader *text_shader;
-        std::map<char, Character> *Characters;
-        unsigned int VAO = 0, VBO = 0; // made on first use
+        PANEL panel;
         bool opened = false;
         std::string title;
         std::string text;
@@ -45,7 +41,6 @@ class TEXT_BOX{
         int hover = 0;                 // 0 nothing, 1 Confirm, 2 Cancel
         Uint32 caret_time = 0;         // when the caret last moved: it blinks from there
 
-        unsigned int width(const std::string &s) const;
         void insert(const std::string &latin1);
         void erase(std::size_t at);
         void edited();

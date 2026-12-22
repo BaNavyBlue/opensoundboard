@@ -47,5 +47,5 @@ and colors to a .json file, and LOAD reads one back.  The file has one line per 
 and can be edited by hand; layout.h describes the format.
 
 Right click a button and pick Sample Select to put a sound file on it, or click its name
-at the top of that window to rename it.  Remove empties the button.
+at the top of that window to rename it.  Color picks its color, and Remove empties the button.
 
