@@ -29,6 +29,12 @@
 // The color a slot starts with: one color per column.
 glm::vec3 default_button_color(int slot);
 
+// The label an empty slot has: "Unused N".
+std::string default_button_label(int slot);
+
+// Empty one button: its default label and color, and no sound.
+void clear_button(BUTTON &button, int slot);
+
 // Empty the board: every button gets its "Unused N" label, its column's
 // color and no sound.  Stops anything playing.
 void clear_layout(std::vector<BUTTON> &buttons);

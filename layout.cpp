@@ -26,7 +26,7 @@ glm::vec3 default_button_color(int slot)
     }
 }
 
-static std::string default_button_label(int slot)
+std::string default_button_label(int slot)
 {
     return "Unused " + std::to_string(slot + 1);
 }
@@ -108,16 +108,20 @@ static double tidy(float value)
     return std::round(value * 1000.0) / 1000.0;
 }
 
+void clear_button(BUTTON &button, int slot)
+{
+    button.clear_sample();
+    button.label = default_button_label(slot);
+    button.Button_Color = default_button_color(slot);
+    button.init_button();
+    gRenderQuad = true;
+}
+
 void clear_layout(std::vector<BUTTON> &buttons)
 {
     for(std::size_t i = 0; i < buttons.size(); i++){
-        BUTTON &button = buttons[i];
-        button.clear_sample();
-        button.label = default_button_label(i);
-        button.Button_Color = default_button_color(i);
-        button.init_button();
+        clear_button(buttons[i], i);
     }
-    gRenderQuad = true;
 }
 
 bool save_layout(const std::vector<BUTTON> &buttons, const std::string &path, std::string &message)

@@ -571,12 +571,18 @@ int main(){
                     for(std::size_t i = 0; i < button_vec[button_win_ID].Button_Window->fields.size(); i++){
                         button_vec[button_win_ID].Button_Window->fields[i].handleEvent(&e, x, y);
                     }
-                    // Name or Sample Select: close the window, and note the button now,
+                    // Name, Remove or Sample Select: close the window, and note the button now,
                     // before another event can change button_win_ID
                     if(menu_request == LABEL){
                         name_slot = button_win_ID;
                         button_vec[button_win_ID].Button_Window->clear_hover();
                         close_button_window = true;
+                    } else if(menu_request == REMOVE){
+                        menu_request = NONE;
+                        button_vec[button_win_ID].Button_Window->clear_hover();
+                        close_button_window = true;
+                        clear_button(button_vec[button_win_ID], button_win_ID);
+                        show_status("Removed button " + std::to_string(button_win_ID + 1), true);
                     } else if(menu_request == SAMPLE){
                         if(!file_dialog_open()){
                             sample_slot = button_win_ID;

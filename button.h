@@ -87,7 +87,7 @@ class BUTTON{
         // Call init_button() afterwards to redraw the button.
         bool set_sample(const std::string &path);
         // Like set_sample, for a file someone just picked: names the button
-        // after the file and redraws it.  If the file can't be loaded, the
+        // after the file, unless it has a name someone typed, and redraws it.  If the file can't be loaded, the
         // button keeps the sound and label it had.
         bool choose_sample(const std::string &path);
         // Take the sound off this button, stopping it if it's playing.

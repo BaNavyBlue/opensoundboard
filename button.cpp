@@ -334,30 +334,46 @@ bool BUTTON::set_sample(const std::string &path)
     return true;
 }
 
+// As much of a file or button name as fits across the button's face.
+static std::string fit_label(const std::string &name, const std::map<char, Character> &chars)
+{
+    std::string label;
+    unsigned int width = 0;
+    for(char c : name){
+        auto it = chars.find(c);
+        width += (it == chars.end()) ? 0 : it->second.Advance >> 6;
+        if(width > LABEL_WIDTH){
+            break;
+        }
+        label += c;
+    }
+    return label;
+}
+
 bool BUTTON::choose_sample(const std::string &path)
 {
-    std::string old_path = samplePath;
-    bool ok = set_sample(path);
-    if(ok){
-        // The file name without its folder or extension, cut to what fits
-        // across the button's face.
-        std::string name = path.substr(path.find_last_of('/') + 1);
+    // The label a sound file gives: its name without the folder, and
+    // without the extension too unless asked to keep it.
+    auto label_from = [this](const std::string &file, bool keep_extension){
+        std::string name = file.substr(file.find_last_of('/') + 1);
         size_t dot = name.find_last_of('.');
-        if(dot != std::string::npos && dot > 0){
+        if(!keep_extension && dot != std::string::npos && dot > 0){
             name = name.substr(0, dot);
         }
-        name = utf8_to_latin1(name);
-        unsigned int width = 0;
-        label.clear();
-        for(char c : name){
-            width += (*Characters)[c].Advance >> 6;
-            if(width > LABEL_WIDTH){
-                break;
-            }
-            label += c;
-        }
-    } else {
+        return fit_label(utf8_to_latin1(name), *Characters);
+    };
+
+    std::string old_path = samplePath;
+    // Only replace a label nobody typed: "Unused N", or the old sound's name
+    // (the starting sounds have the extension in theirs).
+    bool automatic = label == default_button_label(ID) ||
+                     (!old_path.empty() && (label == label_from(old_path, false) ||
+                                            label == label_from(old_path, true)));
+    bool ok = set_sample(path);
+    if(!ok){
         set_sample(old_path);
+    } else if(automatic){
+        label = label_from(path, false);
     }
     init_button();
     gRenderQuad = true;
