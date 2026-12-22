@@ -425,13 +425,20 @@ int main(){
         status_until = SDL_GetTicks() + 6000;
         gRenderQuad = true;
     };
-    // Save As suggests the last layout's file, or layout.json in the folder
-    // the board runs from; Open starts in that file's folder.
+    // Save As suggests the last layout's file, or layouts/layout.json in the
+    // folder the board runs from (made if it isn't there); Open starts in that file's folder.
     auto dialog_start = [&](bool save){
         std::string path = dialog_path;
         if(path.empty()){
             char cwd[4096];
-            path = std::string(getcwd(cwd, sizeof(cwd)) ? cwd : ".") + "/layout.json";
+            path = std::string(getcwd(cwd, sizeof(cwd)) ? cwd : ".") + "/";
+            std::string folder = path + "layouts";
+            std::error_code error;
+            std::experimental::filesystem::create_directory(folder, error);
+            if(std::experimental::filesystem::is_directory(folder, error)){
+                path = folder + "/";
+            }
+            path += "layout.json";
         }
         return save ? path : path.substr(0, path.find_last_of('/') + 1);
     };
