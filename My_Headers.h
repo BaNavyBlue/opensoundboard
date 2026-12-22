@@ -48,6 +48,12 @@ struct Character {
     unsigned int Advance;    // Offset to advance to next glyph
 };
 
+struct TextTexture {
+    GLuint textureID;
+    int width;
+    int height;
+};
+
 enum WINDOW_TYPE{
     ESC_WIN = 0,
     BUTTON_WIN,
