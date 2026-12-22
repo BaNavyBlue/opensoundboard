@@ -25,7 +25,8 @@ class OPT_FIELD{
         float MOE = 0.0f; // Mouse over Event To change back ground "brightness"
         glm::vec3 color_text;
         //glm::mat4 view = glm::mat4(1.0f);
-        unsigned int VAO, VBO, VAOTxt, VBOTxt;
+        // GL objects, made on first use (0 = not made yet) and reused after that
+        unsigned int VAO = 0, VBO = 0, VAOTxt = 0, VBOTxt = 0;
         glm::vec4 TL;
         glm::vec4 BR;
         point TL_CORNER;

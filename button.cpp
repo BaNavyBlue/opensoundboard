@@ -3,6 +3,33 @@
 
 static int b_IDCnt = 0;
 
+// Puts a button part's vertices (9 floats each: position xyz, color rgba, texture uv)
+// on the GPU.  The VAO and VBO are made the first time only; after that the
+// buffer is just refilled, so redrawing a button on hover or click leaks nothing.
+static void upload_vertices(unsigned int &vao, unsigned int &vbo, const float *data, size_t bytes)
+{
+    if(vao == 0){
+        glGenVertexArrays(1, &vao);
+        glGenBuffers(1, &vbo);
+        // bind the Vertex Array Object first, then bind and set vertex buffer(s), and then configure vertex attributes(s).
+        glBindVertexArray(vao);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        glBufferData(GL_ARRAY_BUFFER, bytes, NULL, GL_DYNAMIC_DRAW);
+
+        // position attribute
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)0);
+        glEnableVertexAttribArray(0);
+        // color attribute
+        glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)(3 * sizeof(float)));
+        glEnableVertexAttribArray(1);
+        // texture coord attribute
+        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)(7 * sizeof(float)));
+        glEnableVertexAttribArray(2);
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferSubData(GL_ARRAY_BUFFER, 0, bytes, data);
+}
+
 /*float *BUTTON::verticies(){
     return &(vectors);
 
@@ -66,8 +93,7 @@ void BUTTON::init_back(){
         -0.75f,  0.25f, -0.1f + press,  Button_Color.x + playing, Button_Color.y + playing, Button_Color.z + playing, 1.0,  0.0f, 0.0f,
         -0.75f, -0.25f, -0.1f + press,  Button_Color.x + playing, Button_Color.y + playing, Button_Color.z + playing, 1.0,  0.0f, 0.0f,
     };
-    
-    unsigned int VBO;
+
     // Use my button Shaders
     Button_Body->use();
     unsigned int modelLoc = glGetUniformLocation(Button_Body->ID, "model");
@@ -77,23 +103,7 @@ void BUTTON::init_back(){
     glUniformMatrix4fv(viewLoc, 1, GL_FALSE, &view[0][0]);
     // note: currently we set the projection matrix each frame, but since the projection matrix rarely changes it's often best practice to set it outside the main loop only once.
     Button_Body->setMat4("projection", projection);
-    glGenVertexArrays(1, &this->VAO_BACK);
-    glGenBuffers(1, &VBO);
-    // bind the Vertex Array Object first, then bind and set vertex buffer(s), and then configure vertex attributes(s).
-    glBindVertexArray(this->VAO_BACK);
-
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(back), back, GL_STATIC_DRAW);
-
-    // position attribute
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)0);
-    glEnableVertexAttribArray(0);
-    // color attribute
-    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)(3 * sizeof(float)));
-    glEnableVertexAttribArray(1);
-    // texture coord attribute
-    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)(7 * sizeof(float)));
-    glEnableVertexAttribArray(2);    
+    upload_vertices(VAO_BACK, VBO_BACK, back, sizeof(back));
 }
 
 void BUTTON::draw_back()
@@ -113,96 +123,21 @@ void BUTTON::draw_back()
 
 void BUTTON::init_text()
 {
-    float x = 0.0f;
-    float y = 0.0f;
-    float z = -0.09f;
-
-    float scale = 0.5f;
-
-    glm::vec3 color = glm::vec3(0.0f);   
-
-    unsigned int textModelLoc = glGetUniformLocation(Button_Text->ID, "model");
-    unsigned int textViewLoc  = glGetUniformLocation(Button_Text->ID, "view");
-   
-    // pass them to the shaders (3 different ways)
-    glUniformMatrix4fv(textModelLoc, 1, GL_FALSE, glm::value_ptr(model));
-    glUniformMatrix4fv(textViewLoc, 1, GL_FALSE, &view[0][0]);
-
-    glGenVertexArrays(1, &this->VAOTxt);
-    glGenBuffers(1, &VBOTxt);
-    glBindVertexArray(this->VAOTxt);
-    glBindBuffer(GL_ARRAY_BUFFER, VBOTxt);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(float) * 6 * 5, NULL, GL_DYNAMIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), 0);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
-    glEnableVertexAttribArray(1);
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-    glBindVertexArray(0); 
-    
-    // Use Text Shader
-    Button_Text->use();
-    Button_Text->setMat4("model", model);
-    Button_Text->setMat4("view", view);
-    Button_Text->setMat4("projection", projection);
- 
-    Button_Text->setVec3("textColor", color);
-
-    unsigned int char_count = 0;
-    // iterate through all characters
-    int n = 0;
-    float str_height = 0.0f;
-    float str_width = 0.0f;
-
-    std::string::const_iterator c;
-
-    //Find Bounding Box of String
-    for (c = label.begin(); c != label.end(); c++) 
-    {
-        Character ch = (*Characters)[*c];
-
-        str_width += ch.Size.x;
-        str_height = std::max(str_height, (float)ch.Size.y);
-    }
-    // Placement appears off center Adding two extra Characters
-    str_width += (*Characters)['D'].Size.x * 2;
-
-    for (c = label.begin(); c != label.end(); c++) 
-    {
-        Character ch = (*Characters)[*c];
-        
-        float xpos = x + (ch.Bearing.x - (str_width / 2.0f)) * scale / (SCREEN_WIDTH / 2.0f);
-        float ypos = y - ((ch.Size.y - ch.Bearing.y) * scale + (str_height / 2.0f)) / (SCREEN_HEIGHT / 2.0f);
-    
-        float w = ((ch.Size.x * scale)) / (SCREEN_WIDTH / 2.0f);
-        float h = ((ch.Size.y * scale)) / (SCREEN_HEIGHT / 2.0f);
-        
-        float vertices[6][5] = {
-        //  x         y         z        u    v
-            { xpos,     ypos + h, z + press,     0.0, 0.0 },
-            { xpos + w, ypos,     z + press,     1.0, 1.0 },
-            { xpos,     ypos,     z + press,     0.0, 1.0 },
-
-            { xpos,     ypos + h, z + press,     0.0, 0.0 },
-            { xpos + w, ypos + h, z + press,     1.0, 0.0 },
-            { xpos + w, ypos,     z + press,     1.0, 1.0 }
-        };
-        
-        // render glyph texture over quad
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, ch.TextureID);
-        // update content of VBO memory
+    // Makes the buffer draw_text() feeds the label through, one glyph quad
+    // at a time.  Made the first time only.
+    if(VAOTxt == 0){
+        glGenVertexArrays(1, &this->VAOTxt);
+        glGenBuffers(1, &VBOTxt);
+        glBindVertexArray(this->VAOTxt);
         glBindBuffer(GL_ARRAY_BUFFER, VBOTxt);
-        glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(vertices), vertices); // be sure to use glBufferSubData and not glBufferData
-        glBindVertexArray(VAOTxt);
-        // render quad
-        glDrawArrays(GL_TRIANGLES, 0, 6);
-        // now advance cursors for next glyph (note that advance is number of 1/64 pixels)
-        x += (ch.Advance >> 6) * scale/(SCREEN_WIDTH / 2.0f);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(float) * 6 * 5, NULL, GL_DYNAMIC_DRAW);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), 0);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
+        glEnableVertexAttribArray(1);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glBindVertexArray(0);
     }
-
-    glBindVertexArray(0);
-    glBindTexture(GL_TEXTURE_2D, 0);
 }
 
 void BUTTON::draw_text()
@@ -355,25 +290,7 @@ void BUTTON::init_body(){
         -0.65f, -0.15f,  0.05f + press,  Button_Color.x + r, Button_Color.y + g, Button_Color.z + b, 0.3f,  0.0f, 0.0f        
     };
 
-    // Use the body shader
-    unsigned int VBO;
-    glGenVertexArrays(1, &this->VAO_Body);
-    glGenBuffers(1, &VBO);
-    // bind the Vertex Array Object first, then bind and set vertex buffer(s), and then configure vertex attributes(s).
-    glBindVertexArray(this->VAO_Body);
-
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(vectors), vectors, GL_STATIC_DRAW);
-
-    // position attribute
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)0);
-    glEnableVertexAttribArray(0);
-    // color attribute
-    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)(3 * sizeof(float)));
-    glEnableVertexAttribArray(1);
-    // texture coord attribute
-    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)(7 * sizeof(float)));
-    glEnableVertexAttribArray(2);
+    upload_vertices(VAO_Body, VBO_Body, vectors, sizeof(vectors));
 }
 
 void BUTTON::draw_body()

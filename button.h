@@ -57,7 +57,8 @@ class BUTTON{
         float ring = 0.0f;
         float press = 0.0f;
         float playing = 0.0f;
-        unsigned int VAO_Body, VAO_BACK, VAOTxt, VBOTxt;
+        // GL objects, made on first use (0 = not made yet) and reused after that
+        unsigned int VAO_Body = 0, VBO_Body = 0, VAO_BACK = 0, VBO_BACK = 0, VAOTxt = 0, VBOTxt = 0;
         std::vector<unsigned int> VAOVect;
         std::map<char, Character> *Characters;
         std::vector<countID> *ButtonID;
