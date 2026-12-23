@@ -16,9 +16,15 @@ bool PANEL::inside(const Rect &r, int x, int y)
 
 void PANEL::rect(const Rect &r, glm::vec4 color)
 {
+    shaded(r, color, color);
+}
+
+void PANEL::shaded(const Rect &r, glm::vec4 top, glm::vec4 bottom)
+{
     float l = r.x, t = SCREEN_HEIGHT - r.y, right = r.x + r.w, b = t - r.h;
     const float corners[6][2] = { {l, b}, {right, b}, {right, t}, {right, t}, {l, t}, {l, b} };
     for(const float *c : corners){
+        const glm::vec4 &color = c[1] == t ? top : bottom;
         vertices.insert(vertices.end(), { c[0], c[1], 0.0f, color.r, color.g, color.b, color.a });
     }
 }

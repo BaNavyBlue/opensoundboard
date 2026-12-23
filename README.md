@@ -43,6 +43,13 @@ is a JACK client called OpenSoundBoard.  Its outputs, out_left and out_right, st
 to the speakers and can be connected to anything else too: OBS's JACK Input Client, plugin hosts
 and so on.  With no JACK server it plays to the default output.
 
+Master fader and meter:
+
+The strip on the right sets how loud the whole board is.  Drag the fader or roll the mouse wheel
+over the strip; double click it to go back to 0 dB, which leaves the sounds as they are.  The
+bottom is silent.  The meter shows the peaks after the fader.  The red lamps above it light
+when the sound went over 0 dB, which distorts: click them to put them out.
+
 Layouts:
 
 Press Esc for the menu.  NEW empties the board, SAVE writes the board's labels, sounds,

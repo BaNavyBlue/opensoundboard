@@ -4,7 +4,9 @@
     the main thread: no locks, no allocating, no files, no printing.
 
     - Plays go to it through a ring buffer.
-    - A sound's gain and "stopped" are atomics it reads once a block.
+    - A sound's gain and "stopped", and the master gain, are atomics it reads
+      once a block.
+    - It leaves the levels for the meter in two atomics.
     - A freed sound is only marked stopped.  The main thread deletes it later,
       once a whole block has been mixed since, when nothing can be using it.
 */
@@ -19,6 +21,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cerrno>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -44,6 +47,8 @@ Sound *ring[RING_SIZE];
 std::atomic<unsigned> ring_in{0};   // only the main thread changes this
 std::atomic<unsigned> ring_out{0};  // only the audio thread changes this
 std::atomic<unsigned> blocks{0};    // blocks mixed so far
+std::atomic<float> master{1.0f};
+std::atomic<float> peak_left{0.0f}, peak_right{0.0f};   // since the main thread last took them
 
 // ---- The audio thread's own ----
 
@@ -55,6 +60,15 @@ struct Voice {
 const int MAX_VOICES = 64;
 Voice voices[MAX_VOICES];
 int voice_count = 0;
+float master_now = 1.0f;            // where the last block's master gain ended
+
+void raise_peak(std::atomic<float> &peak, float level)
+{
+    // Only tries again if the main thread took the peak just now
+    float was = peak.load();
+    while(level > was && !peak.compare_exchange_weak(was, level)){
+    }
+}
 
 // Add one block of everything playing to left and right, which are step
 // floats apart: 1 for JACK's separate buffers, 2 for SDL's interleaved one.
@@ -97,6 +111,20 @@ void mix(float *left, float *right, int step, std::size_t frames)
             v++;
         }
     }
+
+    float master_target = master.load();
+    float master_slope = (master_target - master_now) / frames;
+    float high_left = 0.0f, high_right = 0.0f;
+    for(std::size_t i = 0; i < frames; i++){
+        float gain = master_now + master_slope * (i + 1);
+        left[i * step] *= gain;
+        right[i * step] *= gain;
+        high_left = std::max(high_left, std::fabs(left[i * step]));
+        high_right = std::max(high_right, std::fabs(right[i * step]));
+    }
+    master_now = master_target;
+    raise_peak(peak_left, high_left);
+    raise_peak(peak_right, high_right);
     blocks.fetch_add(1);
 }
 
@@ -367,4 +395,15 @@ void sound_set_gain(Sound *sound, float gain)
 float sound_seconds(const Sound *sound)
 {
     return (float)sound->frames / rate;
+}
+
+void audio_set_master(float gain)
+{
+    master = gain;
+}
+
+void audio_take_peaks(float &left, float &right)
+{
+    left = peak_left.exchange(0.0f);
+    right = peak_right.exchange(0.0f);
 }

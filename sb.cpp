@@ -16,6 +16,7 @@
 #include "text_box.h"
 #include "color_box.h"
 #include "audio.h"
+#include "master_strip.h"
 #include "viewport.h"
 //#include "shaderx.h"
 
@@ -461,6 +462,9 @@ int main(){
         gRenderQuad = true;
     };
 
+    // The master fader and level meter, right of the buttons
+    MASTER_STRIP master_strip(&window_shader, &shader, &Characters);
+
     // Sample Select in a button's window
     int sample_slot = -1;       // the button whose sound is being picked
     std::string sample_folder;  // where the last sound was picked
@@ -582,6 +586,12 @@ int main(){
                 {
                     color_button( color_box.original() );
                 }
+                continue;
+            }
+
+            //The master fader, unless a button's window is open: that can be on top of it
+            if( !button_window && master_strip.handleEvent( &e, x, y ) )
+            {
                 continue;
             }
 
@@ -740,6 +750,8 @@ int main(){
             show_status(audio_message, audio_ok);
         }
 
+        master_strip.update();
+
         // deluminate playing button after finished
         if(data.finished){
             button_vec[data.clearID].handleEvent(data.finished);
@@ -762,6 +774,10 @@ int main(){
             }
             //glDisable(GL_CULL_FACE);
             glDisable(GL_DEPTH_TEST);
+            // The color box goes in the same place
+            if(!color_box.is_open()){
+                master_strip.draw();
+            }
             if(esc_button){
                 esc_window.draw_window();
             }

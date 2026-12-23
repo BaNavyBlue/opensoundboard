@@ -17,6 +17,8 @@ class PANEL{
         PANEL(Shader *win_shader, Shader *text, std::map<char, Character> *Chars);
         static bool inside(const Rect &r, int x, int y);
         void rect(const Rect &r, glm::vec4 color);
+        // Shaded from one color at the top to another at the bottom
+        void shaded(const Rect &r, glm::vec4 top, glm::vec4 bottom);
         // A filled rectangle with a border inside its edge
         void framed(const Rect &r, float border, glm::vec4 edge, glm::vec4 fill);
         // A button with its name in the middle, lit when the mouse is over it
