@@ -68,6 +68,7 @@ class BUTTON{
         OPT_WINDOW *Button_Window;
         bool prev_visit = false;
         int ID;
+        float volume = 1.0f;    // 0 silent to 1 full; change it with set_volume()
         float sampleDuration = 0.0f;
         float timeRemain = 0.0f;
         SDL_mutex *counterLock = NULL;
@@ -90,6 +91,9 @@ class BUTTON{
         // after the file, unless it has a name someone typed, and redraws it.  If the file can't be loaded, the
         // button keeps the sound and label it had.
         bool choose_sample(const std::string &path);
+        // How loud this button's sound is, 0 to 1; one that's playing changes
+        // right away.  The button keeps it when it gets another sound.
+        void set_volume(float value);
         // Take the sound off this button, stopping it if it's playing.
         void clear_sample();
 

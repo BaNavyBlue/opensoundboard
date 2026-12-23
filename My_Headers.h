@@ -69,6 +69,7 @@ enum FIELD_TYPE{
     SAMPLE,
     COLOR,
     REMOVE,
+    VOLUME,
     ARROW_UP,
     ARROW_DN,
     NONE

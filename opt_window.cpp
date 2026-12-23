@@ -253,6 +253,10 @@ void OPT_WINDOW::init_fields()
                     field.label = "Remove";
                     field.TYPE = REMOVE;
                     break;
+                case 4:
+                    field.TYPE = VOLUME;
+                    field.set_level(1.0f);
+                    break;
                 default:
                    field.label = "Field" + std::to_string(i); 
                    field.TYPE = NONE;
@@ -273,6 +277,16 @@ void OPT_WINDOW::set_field_values()
         fields[i].projection = projection;
         fields[i].init_field();
     }
+}
+
+OPT_FIELD *OPT_WINDOW::volume_field()
+{
+    for(OPT_FIELD &field : fields){
+        if(field.TYPE == VOLUME){
+            return &field;
+        }
+    }
+    return NULL;
 }
 
 void OPT_WINDOW::clear_hover()

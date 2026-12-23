@@ -331,7 +331,16 @@ bool BUTTON::set_sample(const std::string &path)
         return false;
     }
     sampleDuration = ((float)sample->alen) / BYTES_S;
+    set_volume(volume);     // a new chunk starts at full volume
     return true;
+}
+
+void BUTTON::set_volume(float value)
+{
+    volume = glm::clamp(value, 0.0f, 1.0f);
+    if(sample != NULL){
+        Mix_VolumeChunk(sample, (int)(volume * MIX_MAX_VOLUME + 0.5f));
+    }
 }
 
 // As much of a file or button name as fits across the button's face.
@@ -528,6 +537,8 @@ void BUTTON::handleEvent( SDL_Event* e, int &x, int &y)
                     Button_Window->model = glm::scale(Button_Window->model, glm::vec3(SCALE_OPT_WIN));
                     Button_Window->calc_bound_box();
                     Button_Window->fields[0].label = label;
+                    Button_Window->volume_field()->set_level(volume);
+                    Button_Window->volume_field()->dragging = false;
                     Button_Window->set_field_values();
                     button_window = true;
                     gRenderQuad = true;

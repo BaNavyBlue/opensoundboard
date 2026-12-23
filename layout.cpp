@@ -113,6 +113,7 @@ void clear_button(BUTTON &button, int slot)
     button.clear_sample();
     button.label = default_button_label(slot);
     button.Button_Color = default_button_color(slot);
+    button.set_volume(1.0f);
     button.init_button();
     gRenderQuad = true;
 }
@@ -142,6 +143,7 @@ bool save_layout(const std::vector<BUTTON> &buttons, const std::string &path, st
         entry["color"] = ordered_json::array({ tidy(button.Button_Color.x),
                                                tidy(button.Button_Color.y),
                                                tidy(button.Button_Color.z) });
+        entry["volume"] = tidy(button.volume);
         // replace: a path that isn't UTF-8 gets U+FFFD instead of an exception
         text += "    " + entry.dump(-1, ' ', false, json::error_handler_t::replace);
         text += (i + 1 < buttons.size()) ? ",\n" : "\n";
@@ -185,6 +187,7 @@ struct LayoutEntry {
     std::string label;
     std::string sample;
     glm::vec3 color;
+    float volume = 1.0f;
 };
 }
 
@@ -263,6 +266,13 @@ static bool read_entries(const json &doc, std::size_t slots, std::vector<LayoutE
                 entry.color[c] = glm::clamp(color[c].get<float>(), 0.0f, 1.0f);
             }
         }
+        if(item.contains("volume")){
+            if(!item["volume"].is_number()){
+                problem = where + ": volume isn't a number";
+                return false;
+            }
+            entry.volume = glm::clamp(item["volume"].get<float>(), 0.0f, 1.0f);
+        }
         entries.push_back(entry);
     }
     return true;
@@ -311,6 +321,7 @@ bool load_layout(std::vector<BUTTON> &buttons, const std::string &path, std::str
         BUTTON &button = buttons[entry.slot];
         button.label = entry.label;
         button.Button_Color = entry.color;
+        button.set_volume(entry.volume);
         if(!entry.sample.empty() && !button.set_sample(entry.sample)){
             missing++;
         }

@@ -42,11 +42,12 @@ sudo apt-get install nlohmann-json3-dev zenity
 
 Layouts:
 
-Press Esc for the menu.  NEW empties the board, SAVE writes the board's labels, sounds
-and colors to a .json file, and LOAD reads one back.  The file has one line per button
+Press Esc for the menu.  NEW empties the board, SAVE writes the board's labels, sounds,
+colors and volumes to a .json file, and LOAD reads one back.  The file has one line per button
 and can be edited by hand; layout.h describes the format.  The dialogs start in the layouts
 folder, which git ignores.
 
 Right click a button and pick Sample Select to put a sound file on it, or click its name
 at the top of that window to rename it.  Color picks its color, and Remove empties the button.
+Drag the Volume row to set how loud that button is; if its sound is playing you hear it change.
 

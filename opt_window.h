@@ -30,6 +30,8 @@ class OPT_WINDOW{
         void init_fields();
         void handleEvent( SDL_Event* e, int &x, int &y );
         void set_field_values();
+        // The Volume row of a button's window (NULL on the Esc menu)
+        OPT_FIELD *volume_field();
         void calc_bound_box();
         // Unlight any field the mouse was over, for when the window closes.
         void clear_hover();

@@ -9,7 +9,7 @@
       "format": "opensoundboard-layout",
       "version": 1,
       "buttons": [
-        {"slot":1,"label":"low.wav","sample":"samples/low.wav","color":[0.3,0.0,0.3]},
+        {"slot":1,"label":"low.wav","sample":"samples/low.wav","color":[0.3,0.0,0.3],"volume":1.0},
         ...
       ]
     }
@@ -17,8 +17,9 @@
     Labels are UTF-8 in the file and Latin-1 on the board (the font only has
     Latin-1 glyphs); a character Latin-1 doesn't have loads as '?'.  A sample
     path that isn't absolute is relative to the folder the board runs from.
+    Volume goes from 0 (silent) to 1 (full).
     When loading, a slot the file leaves out comes up empty, and a missing
-    label, sample or color gets the empty button's.  Unknown keys are ignored.
+    label, sample, color or volume gets the empty button's.  Unknown keys are ignored.
 */
 
 #ifndef LAYOUT_H
@@ -32,7 +33,7 @@ glm::vec3 default_button_color(int slot);
 // The label an empty slot has: "Unused N".
 std::string default_button_label(int slot);
 
-// Empty one button: its default label and color, and no sound.
+// Empty one button: its default label and color, full volume, and no sound.
 void clear_button(BUTTON &button, int slot);
 
 // Empty the board: every button gets its "Unused N" label, its column's

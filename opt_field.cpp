@@ -24,7 +24,9 @@ void OPT_FIELD::init_field()
     float bx_upr = (float)FIELD_ID*y_off;
     float bx_lwr = y_off*(FIELD_ID + 1) - 0.02f;
     //printf("%s: ID: %d bx_upr: %f bx_lwr: %f\n", label.c_str(), FIELD_ID, bx_upr, bx_lwr);
-    float field_body[84] = {
+    float fill = -0.46f + 0.92f * level;            // right end of a slider's filled part
+    float knob = glm::clamp(fill, -0.455f, 0.455f); // middle of its handle
+    float field_body[168] = {
         -0.46f,  0.97f - bx_lwr, z,  0.1f + MOE, 0.1f + MOE, 0.1f + MOE, transparency, // Main Window Body
          0.46f,  0.97f - bx_lwr, z,  0.1f + MOE, 0.1f + MOE, 0.1f + MOE, transparency,
          0.46f,  0.97f - bx_upr, z,  0.1f + MOE, 0.1f + MOE, 0.1f + MOE, transparency,
@@ -37,7 +39,22 @@ void OPT_FIELD::init_field()
          0.46f, 0.97f - bx_lwr, z,  0.5f, 0.5f, 0.5f, 1.0f,
          0.46f, 0.97f - bx_lwr, z,  0.5f, 0.5f, 0.5f, 1.0f,
         -0.46f, 0.97f - bx_lwr, z,  1.0f, 1.0f, 1.0f, 1.0f,
-        -0.46f, 0.97f - y_off * (FIELD_ID + 1),  z,  1.0f, 1.0f, 1.0f, 1.0f
+        -0.46f, 0.97f - y_off * (FIELD_ID + 1),  z,  1.0f, 1.0f, 1.0f, 1.0f,
+
+        // The rest is only drawn on a slider (see draw_field)
+        -0.46f, 0.97f - bx_lwr, z,  0.0f, 0.25f + MOE, 0.4f + MOE, 1.0f, // Filled part
+         fill,  0.97f - bx_lwr, z,  0.0f, 0.25f + MOE, 0.4f + MOE, 1.0f,
+         fill,  0.97f - bx_upr, z,  0.0f, 0.25f + MOE, 0.4f + MOE, 1.0f,
+         fill,  0.97f - bx_upr, z,  0.0f, 0.25f + MOE, 0.4f + MOE, 1.0f,
+        -0.46f, 0.97f - bx_upr, z,  0.0f, 0.25f + MOE, 0.4f + MOE, 1.0f,
+        -0.46f, 0.97f - bx_lwr, z,  0.0f, 0.25f + MOE, 0.4f + MOE, 1.0f,
+
+        knob - 0.005f, 0.97f - bx_lwr, z,  1.0f, 1.0f, 1.0f, 1.0f, // Handle
+        knob + 0.005f, 0.97f - bx_lwr, z,  1.0f, 1.0f, 1.0f, 1.0f,
+        knob + 0.005f, 0.97f - bx_upr, z,  1.0f, 1.0f, 1.0f, 1.0f,
+        knob + 0.005f, 0.97f - bx_upr, z,  1.0f, 1.0f, 1.0f, 1.0f,
+        knob - 0.005f, 0.97f - bx_upr, z,  1.0f, 1.0f, 1.0f, 1.0f,
+        knob - 0.005f, 0.97f - bx_lwr, z,  1.0f, 1.0f, 1.0f, 1.0f
     };
     TL = projection * model * glm::vec4(field_body[0], field_body[15], z, 1.0f);
     BR = projection * model * glm::vec4(field_body[7], field_body[43], z, 1.0f);
@@ -87,7 +104,14 @@ void OPT_FIELD::draw_field()
     shader->setMat4("model", model);
     shader->setMat4("projection", projection);
     glBindVertexArray(this->VAO);
-    glDrawArrays(GL_TRIANGLES, 0, 12);  
+    glDrawArrays(GL_TRIANGLES, 0, TYPE == VOLUME ? 24 : 12);
+}
+
+void OPT_FIELD::set_level(float value)
+{
+    int percent = (int)(glm::clamp(value, 0.0f, 1.0f) * 100.0f + 0.5f);
+    level = percent / 100.0f;
+    label = "Volume " + std::to_string(percent) + "%";
 }
 
 void OPT_FIELD::init_text(float x, float y, float z, glm::vec3 color)
@@ -257,6 +281,17 @@ void OPT_FIELD::draw_text(float x, float y, float z, glm::vec3 color)
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
+// Move a slider to the mouse
+void OPT_FIELD::slide(int x)
+{
+    float before = level;
+    set_level((float)(x - TL_CORNER.x) / (BR_CORNER.x - TL_CORNER.x));
+    if(level != before){
+        init_field();
+        gRenderQuad = true;
+    }
+}
+
 void OPT_FIELD::bounding_box()
 {
     TL_CORNER.x = (TL.x + 1.0f) * (SCREEN_WIDTH / 2.0f);
@@ -312,6 +347,11 @@ void OPT_FIELD::handleEvent( SDL_Event* e, int &x, int &y )
 			inside = false;
 		}
 
+        // A slider keeps the mouse until it's let go, even off the row
+        if(dragging){
+            inside = true;
+        }
+
 		//Mouse is outside button
 		if( !inside )
 		{
@@ -337,6 +377,9 @@ void OPT_FIELD::handleEvent( SDL_Event* e, int &x, int &y )
 			switch( e->type )
 			{
 				case SDL_MOUSEMOTION:
+                if(dragging){
+                    slide(x);
+                }
 				//mCurrentSprite = BUTTON_SPRITE_MOUSE_OVER_MOTION;
 				break;
 			    
@@ -360,6 +403,9 @@ void OPT_FIELD::handleEvent( SDL_Event* e, int &x, int &y )
                     } else if(TYPE == NEW || TYPE == SAVE || TYPE == LOAD ||
                               TYPE == LABEL || TYPE == SAMPLE || TYPE == COLOR || TYPE == REMOVE){
                         menu_request = TYPE;
+                    } else if(TYPE == VOLUME){
+                        dragging = true;
+                        slide(x);
                     }
                     //press = -0.05f;
                     //init_button();
@@ -368,6 +414,9 @@ void OPT_FIELD::handleEvent( SDL_Event* e, int &x, int &y )
 				break;
 				
 				case SDL_MOUSEBUTTONUP:
+                if(e->button.button == SDL_BUTTON_LEFT){
+                    dragging = false;
+                }
 				//mCurrentSprite = BUTTON_SPRITE_MOUSE_UP;
 				break;
 			}

@@ -19,13 +19,17 @@ class OPT_FIELD{
         std::map<char, Character> *Characters;
         std::string label = "gMy Penjs q!";
         int FIELD_ID = 0;
-        FIELD_TYPE TYPE;
+        FIELD_TYPE TYPE = NONE;
         Shader *shader;
         Shader *text_shader;
         float y_off = 0.2375f;
         glm::mat4 model;
         glm::mat4 projection;
         float MOE = 0.0f; // Mouse over Event To change back ground "brightness"
+        // A VOLUME row is a slider: how far along it is, 0 to 1 in steps of 0.01
+        float level = 0.0f;
+        bool dragging = false;
+        void set_level(float value);   // also updates the label; redraw with init_field()
         glm::vec3 color_text;
         //glm::mat4 view = glm::mat4(1.0f);
         // GL objects, made on first use (0 = not made yet) and reused after that
@@ -41,6 +45,7 @@ class OPT_FIELD{
         void handleEvent( SDL_Event* e, int &x, int &y );
     private:
         void bounding_box();
+        void slide(int x);
         void init_text(float x, float y, float z, glm::vec3 color); 
         
         

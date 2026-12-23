@@ -582,8 +582,15 @@ int main(){
 
             //Handle button option window
             if(button_window){
+                OPT_FIELD *volume = button_vec[button_win_ID].Button_Window->volume_field();
+                //Dragging the volume slider: the window stays open wherever the mouse goes
+                if( volume->dragging )
+                {
+                    volume->handleEvent( &e, x, y );
+                    button_vec[button_win_ID].set_volume( volume->level );
+                }
                 //Mouse is left of the button
-                if( x < button_vec[button_win_ID].Button_Window->S_COORD_TL.x )
+                else if( x < button_vec[button_win_ID].Button_Window->S_COORD_TL.x )
                 {
                     button_window = false;
                 }
@@ -607,6 +614,9 @@ int main(){
                     // check button window fields
                     for(std::size_t i = 0; i < button_vec[button_win_ID].Button_Window->fields.size(); i++){
                         button_vec[button_win_ID].Button_Window->fields[i].handleEvent(&e, x, y);
+                    }
+                    if(volume->dragging){
+                        button_vec[button_win_ID].set_volume(volume->level);
                     }
                     // Name, Color, Remove or Sample Select: close the window, and note the button now,
                     // before another event can change button_win_ID
