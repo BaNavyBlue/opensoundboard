@@ -69,6 +69,7 @@ enum FIELD_TYPE{
     COLOR,
     REMOVE,
     VOLUME,
+    PICTURE,
     ARROW_UP,
     ARROW_DN,
     NONE

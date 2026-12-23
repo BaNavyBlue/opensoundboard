@@ -54,9 +54,15 @@ Settings:
 
 SETTINGS on the Esc menu changes the sound delay, the light that follows the mouse, how fast the
 meter falls, whether the board starts with the last layout saved or loaded, and whether the mouse
-position and timer show.  The sound delay is how many samples are played at a time: fewer is quicker, but if
+position and timer show, and the background.  The sound delay is how many samples are played at a time: fewer is quicker, but if
 the sound crackles pick a bigger number.  These and the master fader are kept in
 ~/.config/opensoundboard/settings.json.
+
+Background:
+
+The board comes with a picture of metal pipes and wires.  To use your own, open SETTINGS on the Esc
+menu and click Picture (.jpg, .png or .bmp); None leaves it black.  Background light sets how bright
+it is.  backgrounds/make_pipes.py draws the picture that comes with the board.
 
 Layouts:
 

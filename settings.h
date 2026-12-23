@@ -20,6 +20,8 @@ struct SETTINGS{
     bool reopen_layout = true;  // start with last_layout
     bool show_info = true;      // the mouse's position and the timer
     float master = 0.0f;        // the master fader, in dB
+    std::string background;     // a picture's full path, or see background.h
+    float background_light = 0.5f;  // its brightness, 0 to 1
     std::string last_layout;    // the full path of the last one saved or loaded
 };
 

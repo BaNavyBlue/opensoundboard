@@ -18,6 +18,7 @@
 #include "audio.h"
 #include "master_strip.h"
 #include "settings_box.h"
+#include "background.h"
 #include "viewport.h"
 //#include "shaderx.h"
 
@@ -205,6 +206,7 @@ int main(){
     Shader shader("shaders/text.vs", "shaders/text.fs");
     Shader myShader("shaders/my_text.vs", "shaders/my_text.fs");
     Shader window_shader("shaders/window_shader.vs","shaders/window_shader.fs");
+    Shader background_shader("shaders/background.vs", "shaders/background.fs");
     Shader fieldTextShader("shaders/field_text.vs", "shaders/field_text.fs");
     float h_spacing = ((float)VH_SPACING / (SCREEN_WIDTH / 2.0f));
     float v_spacing = ((float)VH_SPACING / (SCREEN_HEIGHT / 2.0f));// + 1.0f;// * 0.7232f;
@@ -495,6 +497,29 @@ int main(){
     apply_settings();
     master_strip.set_fader(settings.master);
 
+    // The picture behind the board
+    BACKGROUND background(&background_shader);
+    std::string background_message;
+    if(!background.set(settings.background, background_message)){
+        // Keep the setting: the picture may be on a drive that isn't there now
+        printf("%s\n", background_message.c_str());
+        show_status(background_message, false);
+        if(settings.background != BACKGROUND_PIPES){
+            background.set(BACKGROUND_PIPES, background_message);
+        }
+    }
+    // Start in the picture's folder, or else ~/Pictures, or else home
+    auto picture_start = [&](){
+        if(!settings.background.empty() && settings.background[0] == '/'){
+            return settings.background.substr(0, settings.background.find_last_of('/') + 1);
+        }
+        const char *home = getenv("HOME");
+        std::string folder = std::string(home != NULL ? home : "") + "/";
+        std::error_code error;
+        bool pictures = std::experimental::filesystem::is_directory(folder + "Pictures", error);
+        return pictures ? folder + "Pictures/" : folder;
+    };
+
     // Sample Select in a button's window
     int sample_slot = -1;       // the button whose sound is being picked
     std::string sample_folder;  // where the last sound was picked
@@ -551,6 +576,16 @@ int main(){
                     bool ok = button_vec[sample_slot].choose_sample( path );
                     show_status( ok ? "Button " + std::to_string( sample_slot + 1 ) + " plays " + name
                                     : "Can't load " + name + " as a sound", ok );
+                }
+                else if( result->chosen && result->purpose == PICTURE )
+                {
+                    std::string message;
+                    bool ok = background.set( result->path, message );
+                    if( ok )
+                    {
+                        settings.background = result->path;
+                    }
+                    show_status( message, ok );
                 }
                 else if( result->chosen )
                 {
@@ -633,6 +668,7 @@ int main(){
             if( settings_box.is_open() )
             {
                 int latency = settings.latency;
+                std::string picture = settings.background;
                 if( settings_box.handleEvent( &e, x, y, settings ) )
                 {
                     apply_settings();
@@ -640,6 +676,24 @@ int main(){
                     {
                         audio_ok = audio_set_latency( settings.latency, audio_message );
                         show_status( audio_message, audio_ok );
+                    }
+                    if( settings.background != picture )
+                    {
+                        std::string message;
+                        bool ok = background.set( settings.background, message );
+                        show_status( message, ok );
+                    }
+                }
+                if( settings_box.picture_wanted() )
+                {
+                    if( file_dialog_open() )
+                    {
+                        show_status( "A file dialog is already open", false );
+                    }
+                    else if( !file_dialog_start( PICTURE, false, "Choose a background picture", picture_start(),
+                                                 "Pictures | *.jpg *.jpeg *.png *.bmp *.JPG *.JPEG *.PNG *.BMP" ) )
+                    {
+                        show_status( "Can't open a file dialog", false );
                     }
                 }
                 continue;
@@ -846,6 +900,7 @@ int main(){
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); // also clear the depth buffer now!
             glEnable(GL_DEPTH_TEST);
             
+            background.draw(mouse_light, settings.background_light);
             mouse_light.apply(ourShader);
             for(int i = 0; i < 60; i++){
                 button_vec[i].draw_button();            

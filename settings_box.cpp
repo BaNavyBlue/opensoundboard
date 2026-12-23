@@ -1,4 +1,5 @@
 #include "settings_box.h"
+#include "background.h"
 #include "viewport.h"
 
 #include <cmath>
@@ -17,7 +18,7 @@ const glm::vec4 CHOSEN(0.0f, 0.35f, 0.55f, 1.0f);
 
 float row_y(int row)
 {
-    return 118.0f + row * 62;
+    return 112.0f + row * 50;
 }
 
 // Row 0: latency
@@ -30,7 +31,7 @@ Rect latency_rect(int i)
     return { CONTROL_X + i * 78, row_y(0), 72, 36 };
 }
 
-// Rows 1 to 4: sliders
+// Rows 1 to 5: sliders
 struct Slider {
     const char *name;
     float SETTINGS::*value;
@@ -43,15 +44,30 @@ const Slider SLIDERS[] = {
     { "Glow size",        &SETTINGS::glow_size,  0.5f, 2.0f,  0.05f,  100.0f, "%" },
     { "Glow lag",         &SETTINGS::glow_lag,   0.0f, 0.2f,  0.01f, 1000.0f, " ms" },
     { "Meter fall speed", &SETTINGS::meter_fall, 6.0f, 60.0f, 1.0f,     1.0f, " dB/s" },
+    { "Background light", &SETTINGS::background_light, 0.0f, 1.0f, 0.05f, 100.0f, "%" },
 };
-const int SLIDER_COUNT = 4;
+const int SLIDER_COUNT = 5;
 
 Rect slider_rect(int i)
 {
     return { CONTROL_X, row_y(1 + i) + 4, CONTROL_W, 28 };
 }
 
-// Rows 5 and 6: on or off
+// Row 6: the background
+const char *const BACKGROUNDS[] = { "Pipes", "Picture", "None" };
+const int BACKGROUND_COUNT = 3;
+
+Rect background_rect(int i)
+{
+    return { CONTROL_X + i * 104, row_y(6), 98, 36 };
+}
+
+int background_chosen(const SETTINGS &settings)
+{
+    return settings.background == BACKGROUND_PIPES ? 0 : settings.background == BACKGROUND_NONE ? 2 : 1;
+}
+
+// Rows 7 and 8: on or off
 struct Switch { const char *name; bool SETTINGS::*value; };
 const Switch SWITCHES[] = {
     { "Reopen last layout", &SETTINGS::reopen_layout },
@@ -61,7 +77,7 @@ const int SWITCH_COUNT = 2;
 
 Rect switch_rect(int i)
 {
-    return { CONTROL_X, row_y(5 + i), 100, 36 };
+    return { CONTROL_X, row_y(7 + i), 100, 36 };
 }
 
 } // namespace
@@ -77,6 +93,13 @@ void SETTINGS_BOX::open()
     hover = 0;
     dragging = -1;
     gRenderQuad = true;
+}
+
+bool SETTINGS_BOX::picture_wanted()
+{
+    bool wanted = pick_picture;
+    pick_picture = false;
+    return wanted;
 }
 
 bool SETTINGS_BOX::handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings)
@@ -110,6 +133,15 @@ bool SETTINGS_BOX::handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings)
             for(int i = 0; i < SLIDER_COUNT; i++){
                 if(PANEL::inside(slider_rect(i), x, y)){
                     dragging = i;
+                }
+            }
+            for(int i = 0; i < BACKGROUND_COUNT; i++){
+                if(PANEL::inside(background_rect(i), x, y)){
+                    if(i == 1){
+                        pick_picture = true;
+                    } else {
+                        settings.background = i == 0 ? BACKGROUND_PIPES : BACKGROUND_NONE;
+                    }
                 }
             }
             for(int i = 0; i < SWITCH_COUNT; i++){
@@ -168,10 +200,16 @@ void SETTINGS_BOX::draw(const SETTINGS &settings)
         panel.text(off ? "Off" : std::to_string((int)std::lround(value * s.shown)) + s.unit,
                    VALUE_X, row_y(1 + i) + 25, SCALE);
     }
+    panel.text("Background", LABEL_X, row_y(6) + 25, SCALE);
+    for(int i = 0; i < BACKGROUND_COUNT; i++){
+        Rect r = background_rect(i);
+        panel.framed(r, 2, PANEL_EDGE, background_chosen(settings) == i ? CHOSEN : dark);
+        centered(BACKGROUNDS[i], r);
+    }
     for(int i = 0; i < SWITCH_COUNT; i++){
         Rect r = switch_rect(i);
         bool on = settings.*SWITCHES[i].value;
-        panel.text(SWITCHES[i].name, LABEL_X, row_y(5 + i) + 25, SCALE);
+        panel.text(SWITCHES[i].name, LABEL_X, row_y(7 + i) + 25, SCALE);
         panel.framed(r, 2, PANEL_EDGE, on ? CHOSEN : dark);
         centered(on ? "On" : "Off", r);
     }

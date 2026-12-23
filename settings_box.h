@@ -18,9 +18,12 @@ class SETTINGS_BOX{
         // Give every key and mouse event here while the box is open.
         // Returns true if it changed the settings.
         bool handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings);
+        // Was Picture clicked since the last call?  The caller opens the dialog.
+        bool picture_wanted();
         void draw(const SETTINGS &settings);
     private:
         PANEL panel;
+        bool pick_picture = false;
         bool opened = false;
         int hover = 0;          // 0 nothing, 1 Defaults, 2 Close
         int dragging = -1;      // the slider being dragged
