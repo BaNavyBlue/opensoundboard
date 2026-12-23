@@ -361,6 +361,18 @@ Sound *sound_load(const std::string &path, std::string &error)
         stereo.swap(converted);
     }
 
+    // Converting can find peaks between the file's samples that go over full
+    // scale.  Turn those sounds down to just reach it, so they don't distort.
+    float peak = 0.0f;
+    for(float sample : stereo){
+        peak = std::max(peak, std::fabs(sample));
+    }
+    if(peak > 1.0f){
+        for(float &sample : stereo){
+            sample /= peak;
+        }
+    }
+
     Sound *sound = new Sound;
     sound->samples.swap(stereo);
     sound->samples.shrink_to_fit();
