@@ -1,0 +1,27 @@
+/*
+    A light that floats over the mouse.  The buttons (shaders/shader.fs) and
+    the fader's cap shine where they would reflect it.
+
+    It follows the mouse with a slight lag, and fades in and out instead of
+    switching.
+*/
+
+#ifndef MOUSE_LIGHT_H
+#define MOUSE_LIGHT_H
+
+#include "My_Headers.h"
+
+class MOUSE_LIGHT{
+    public:
+        // Call once a frame with the mouse's place in logical screen
+        // coordinates, and whether the light should be on.
+        void update(int mouse_x, int mouse_y, bool on);
+        // Set the lighting for everything drawn with the button shader
+        void apply(Shader &button_shader) const;
+        float x = 0.0f, y = 0.0f;   // logical screen coordinates
+        float glow = 0.0f;          // 0 off to 1 full
+    private:
+        Uint32 last_update = 0;
+};
+
+#endif // MOUSE_LIGHT_H

@@ -21,10 +21,20 @@ void PANEL::rect(const Rect &r, glm::vec4 color)
 
 void PANEL::shaded(const Rect &r, glm::vec4 top, glm::vec4 bottom)
 {
+    corners(r, top, top, bottom, bottom);
+}
+
+void PANEL::shaded_across(const Rect &r, glm::vec4 left, glm::vec4 right)
+{
+    corners(r, left, right, left, right);
+}
+
+void PANEL::corners(const Rect &r, glm::vec4 top_left, glm::vec4 top_right, glm::vec4 bottom_left, glm::vec4 bottom_right)
+{
     float l = r.x, t = SCREEN_HEIGHT - r.y, right = r.x + r.w, b = t - r.h;
     const float corners[6][2] = { {l, b}, {right, b}, {right, t}, {right, t}, {l, t}, {l, b} };
     for(const float *c : corners){
-        const glm::vec4 &color = c[1] == t ? top : bottom;
+        const glm::vec4 &color = c[1] == t ? (c[0] == l ? top_left : top_right) : (c[0] == l ? bottom_left : bottom_right);
         vertices.insert(vertices.end(), { c[0], c[1], 0.0f, color.r, color.g, color.b, color.a });
     }
 }

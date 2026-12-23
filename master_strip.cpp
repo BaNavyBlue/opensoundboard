@@ -83,7 +83,7 @@ void draw_segment(PANEL &panel, const Rect &r, glm::vec3 color, float lit)
 
 // The fader's cap: its middle is hollowed for a fingertip, with ridges for
 // grip and a white line where it points
-void draw_cap(PANEL &panel, float middle, float y, bool held)
+void draw_cap(PANEL &panel, float middle, float y, bool held, const MOUSE_LIGHT &lamp)
 {
     const Rect cap = { middle - KNOB_W / 2, y - KNOB_H / 2, KNOB_W, KNOB_H };
     // Its shadow, closer while a finger presses it
@@ -106,6 +106,20 @@ void draw_cap(PANEL &panel, float middle, float y, bool held)
         panel.rect({ face.x + 3, ridge, face.w - 6, 1 }, gray(0.5f * light));
     }
     panel.rect({ face.x, y - 1, face.w, 2 }, gray(1.0f));
+
+    // The mouse's light: a streak down the brushed metal, and a gleam on the
+    // slope that faces it
+    float dx = (lamp.x - middle) / 90, dy = (lamp.y - y) / 90;
+    float lit = lamp.glow / ((1 + dx * dx + dy * dy) * (1 + dx * dx + dy * dy));
+    if(lit > 0.01f){
+        float streak = glm::clamp(lamp.x, face.x, face.x + face.w);
+        glm::vec4 bright(1.0f, 0.96f, 0.88f, 0.4f * lit), clear(1.0f, 0.96f, 0.88f, 0.0f);
+        panel.shaded_across({ face.x, face.y, streak - face.x, face.h }, clear, bright);
+        panel.shaded_across({ streak, face.y, face.x + face.w - streak, face.h }, bright, clear);
+        float up = glm::clamp(-dy * 2, 0.0f, 1.0f), down = glm::clamp(dy * 2, 0.0f, 1.0f);
+        panel.rect({ face.x, face.y, face.w, slope }, glm::vec4(1.0f, 0.96f, 0.88f, 0.6f * lit * up));
+        panel.rect({ face.x, face.y + face.h - slope, face.w, slope }, glm::vec4(1.0f, 0.96f, 0.88f, 0.6f * lit * down));
+    }
 }
 
 } // namespace
@@ -208,7 +222,7 @@ void MASTER_STRIP::update()
     }
 }
 
-void MASTER_STRIP::draw()
+void MASTER_STRIP::draw(const MOUSE_LIGHT &light)
 {
     const float middle = TRACK.x + TRACK.w / 2;
     auto centered = [&](const std::string &s, float at, float y, float scale){
@@ -248,7 +262,7 @@ void MASTER_STRIP::draw()
 
     // The fader
     draw_well(panel, { TRACK.x, TRACK.y - 6, TRACK.w, TRACK.h + 12 });
-    draw_cap(panel, middle, db_to_y(fader), dragging);
+    draw_cap(panel, middle, db_to_y(fader), dragging, light);
 
     char text[16] = "Off";
     if(fader > BOTTOM_DB){

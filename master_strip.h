@@ -13,6 +13,7 @@
 #define MASTER_STRIP_H
 
 #include "panel.h"
+#include "mouse_light.h"
 
 class MASTER_STRIP{
     public:
@@ -22,7 +23,7 @@ class MASTER_STRIP{
         bool handleEvent(SDL_Event *e, int &x, int &y);
         // Move the meter.  Call it once a frame.
         void update();
-        void draw();
+        void draw(const MOUSE_LIGHT &light);
     private:
         struct Meter {
             float level;        // dB

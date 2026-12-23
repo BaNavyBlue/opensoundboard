@@ -19,6 +19,8 @@ class PANEL{
         void rect(const Rect &r, glm::vec4 color);
         // Shaded from one color at the top to another at the bottom
         void shaded(const Rect &r, glm::vec4 top, glm::vec4 bottom);
+        // Shaded from one color at the left to another at the right
+        void shaded_across(const Rect &r, glm::vec4 left, glm::vec4 right);
         // A filled rectangle with a border inside its edge
         void framed(const Rect &r, float border, glm::vec4 edge, glm::vec4 fill);
         // A button with its name in the middle, lit when the mouse is over it
@@ -30,6 +32,7 @@ class PANEL{
         // Draw everything added since the last draw(), the text on top
         void draw();
     private:
+        void corners(const Rect &r, glm::vec4 top_left, glm::vec4 top_right, glm::vec4 bottom_left, glm::vec4 bottom_right);
         struct Line { std::string s; float x, y, scale; };
         Shader *shader;
         Shader *text_shader;

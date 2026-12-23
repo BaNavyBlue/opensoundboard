@@ -118,6 +118,7 @@ void BUTTON::draw_back()
     glUniformMatrix4fv(viewLoc, 1, GL_FALSE, &view[0][0]);
     // note: currently we set the projection matrix each frame, but since the projection matrix rarely changes it's often best practice to set it outside the main loop only once.
     Button_Body->setMat4("projection", projection);
+    Button_Body->setInt("inside", 1);
     glBindVertexArray(this->VAO_BACK);
     glDrawArrays(GL_TRIANGLES, 0, 6);
 }    
@@ -307,6 +308,7 @@ void BUTTON::draw_body()
 
     // render
     // ------
+    Button_Body->setInt("inside", 0);
     glBindVertexArray(this->VAO_Body);
     glDrawArrays(GL_TRIANGLES, 0, 54);  
 }

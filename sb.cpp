@@ -462,6 +462,10 @@ int main(){
         gRenderQuad = true;
     };
 
+    // The light that follows the mouse
+    MOUSE_LIGHT mouse_light;
+    bool mouse_here = false;    // over the window
+
     // The master fader and level meter, right of the buttons
     MASTER_STRIP master_strip(&window_shader, &shader, &Characters);
 
@@ -551,6 +555,15 @@ int main(){
                     show_status( message, ok );
                 }
                 delete result;
+            }
+
+            if( e.type == SDL_MOUSEMOTION )
+            {
+                mouse_here = true;
+            }
+            else if( e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_LEAVE )
+            {
+                mouse_here = false;
             }
 
             //Window resized, moved to another display or uncovered
@@ -751,6 +764,9 @@ int main(){
         }
 
         master_strip.update();
+        // Off while a window is open: it's in front of the buttons
+        mouse_light.update(x, y, mouse_here && !esc_button && !button_window &&
+                                 !name_box.is_open() && !color_box.is_open());
 
         // deluminate playing button after finished
         if(data.finished){
@@ -769,6 +785,7 @@ int main(){
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); // also clear the depth buffer now!
             glEnable(GL_DEPTH_TEST);
             
+            mouse_light.apply(ourShader);
             for(int i = 0; i < 60; i++){
                 button_vec[i].draw_button();            
             }
@@ -776,7 +793,7 @@ int main(){
             glDisable(GL_DEPTH_TEST);
             // The color box goes in the same place
             if(!color_box.is_open()){
-                master_strip.draw();
+                master_strip.draw(mouse_light);
             }
             if(esc_button){
                 esc_window.draw_window();
