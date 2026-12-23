@@ -1,0 +1,181 @@
+#include "settings_box.h"
+#include "viewport.h"
+
+#include <cmath>
+
+extern bool gRenderQuad;
+
+namespace {
+
+// Right of the first two columns, where the glow shows what it looks like,
+// and left of the master strip
+const Rect BOX      = { 420,  50, 600, 580 };
+const Rect DEFAULTS = { 440, 570, 150,  42 };
+const Rect CLOSE    = { 850, 570, 150,  42 };
+const float LABEL_X = 442, CONTROL_X = 690, CONTROL_W = 226, VALUE_X = 930;
+const glm::vec4 CHOSEN(0.0f, 0.35f, 0.55f, 1.0f);
+
+float row_y(int row)
+{
+    return 118.0f + row * 62;
+}
+
+// Row 0: latency
+struct Latency { int frames; const char *name; };
+const Latency LATENCIES[] = { { 128, "128" }, { 256, "256" }, { 512, "512" }, { 0, "Auto" } };
+const int LATENCY_COUNT = 4;
+
+Rect latency_rect(int i)
+{
+    return { CONTROL_X + i * 78, row_y(0), 72, 36 };
+}
+
+// Rows 1 to 4: sliders
+struct Slider {
+    const char *name;
+    float SETTINGS::*value;
+    float low, high, step;
+    float shown;                // what the value is multiplied by to show it
+    const char *unit;
+};
+const Slider SLIDERS[] = {
+    { "Mouse glow",       &SETTINGS::glow,       0.0f, 1.5f,  0.05f,  100.0f, "%" },
+    { "Glow size",        &SETTINGS::glow_size,  0.5f, 2.0f,  0.05f,  100.0f, "%" },
+    { "Glow lag",         &SETTINGS::glow_lag,   0.0f, 0.2f,  0.01f, 1000.0f, " ms" },
+    { "Meter fall speed", &SETTINGS::meter_fall, 6.0f, 60.0f, 1.0f,     1.0f, " dB/s" },
+};
+const int SLIDER_COUNT = 4;
+
+Rect slider_rect(int i)
+{
+    return { CONTROL_X, row_y(1 + i) + 4, CONTROL_W, 28 };
+}
+
+// Rows 5 and 6: on or off
+struct Switch { const char *name; bool SETTINGS::*value; };
+const Switch SWITCHES[] = {
+    { "Reopen last layout", &SETTINGS::reopen_layout },
+    { "Position and timer", &SETTINGS::show_info },
+};
+const int SWITCH_COUNT = 2;
+
+Rect switch_rect(int i)
+{
+    return { CONTROL_X, row_y(5 + i), 100, 36 };
+}
+
+} // namespace
+
+SETTINGS_BOX::SETTINGS_BOX(Shader *win_shader, Shader *text, std::map<char, Character> *Chars)
+    : panel(win_shader, text, Chars)
+{
+}
+
+void SETTINGS_BOX::open()
+{
+    opened = true;
+    hover = 0;
+    dragging = -1;
+    gRenderQuad = true;
+}
+
+bool SETTINGS_BOX::handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings)
+{
+    const SETTINGS before = settings;
+    bool close = false;
+    if(e->type == SDL_KEYDOWN){
+        SDL_Keycode key = e->key.keysym.sym;
+        close = key == SDLK_ESCAPE || key == SDLK_RETURN || key == SDLK_KP_ENTER;
+    } else if(e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP){
+        getLogicalMouseState(&x, &y);
+        int over = PANEL::inside(DEFAULTS, x, y) ? 1 : PANEL::inside(CLOSE, x, y) ? 2 : 0;
+        if(over != hover){
+            hover = over;
+            gRenderQuad = true;
+        }
+        if(e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT){
+            if(over == 1){
+                // Not these two: they're where things were left, not choices made here
+                SETTINGS defaults;
+                defaults.master = settings.master;
+                defaults.last_layout = settings.last_layout;
+                settings = defaults;
+            }
+            close = over == 2;
+            for(int i = 0; i < LATENCY_COUNT; i++){
+                if(PANEL::inside(latency_rect(i), x, y)){
+                    settings.latency = LATENCIES[i].frames;
+                }
+            }
+            for(int i = 0; i < SLIDER_COUNT; i++){
+                if(PANEL::inside(slider_rect(i), x, y)){
+                    dragging = i;
+                }
+            }
+            for(int i = 0; i < SWITCH_COUNT; i++){
+                if(PANEL::inside(switch_rect(i), x, y)){
+                    settings.*SWITCHES[i].value = !(settings.*SWITCHES[i].value);
+                }
+            }
+        }
+        if(dragging >= 0){
+            const Slider &s = SLIDERS[dragging];
+            Rect r = slider_rect(dragging);
+            float value = s.low + glm::clamp((x - r.x) / r.w, 0.0f, 1.0f) * (s.high - s.low);
+            settings.*s.value = glm::clamp(std::round(value / s.step) * s.step, s.low, s.high);
+        }
+        if(e->type == SDL_MOUSEBUTTONUP && e->button.button == SDL_BUTTON_LEFT){
+            dragging = -1;
+        }
+    }
+    if(close){
+        opened = false;
+        gRenderQuad = true;
+    }
+    if(settings == before){
+        return false;
+    }
+    gRenderQuad = true;
+    return true;
+}
+
+void SETTINGS_BOX::draw(const SETTINGS &settings)
+{
+    const float SCALE = 0.17f;
+    const glm::vec4 white(1.0f), dark(0.15f, 0.15f, 0.15f, 1.0f), black(0.0f, 0.0f, 0.0f, 1.0f);
+    auto centered = [&](const std::string &s, const Rect &r){
+        panel.text(s, r.x + (r.w - panel.width(s) * SCALE) / 2, r.y + r.h / 2 + 41 * SCALE, SCALE);
+    };
+    panel.framed(BOX, 4, PANEL_EDGE, PANEL_BACK);
+    panel.text("Settings", LABEL_X, 92, 0.22f);
+
+    panel.text("Sound delay (samples)", LABEL_X, row_y(0) + 25, SCALE);
+    for(int i = 0; i < LATENCY_COUNT; i++){
+        Rect r = latency_rect(i);
+        panel.framed(r, 2, PANEL_EDGE, settings.latency == LATENCIES[i].frames ? CHOSEN : dark);
+        centered(LATENCIES[i].name, r);
+    }
+    for(int i = 0; i < SLIDER_COUNT; i++){
+        const Slider &s = SLIDERS[i];
+        Rect r = slider_rect(i);
+        float value = settings.*s.value;
+        float along = (value - s.low) / (s.high - s.low) * r.w;
+        panel.text(s.name, LABEL_X, row_y(1 + i) + 25, SCALE);
+        panel.framed(r, 1, PANEL_EDGE, black);
+        panel.rect({ r.x + 1, r.y + 1, glm::max(along - 2, 0.0f), r.h - 2 }, CHOSEN);
+        panel.rect({ r.x + along - 3, r.y - 3, 6, r.h + 6 }, white);
+        bool off = s.value == &SETTINGS::glow && value == 0.0f;
+        panel.text(off ? "Off" : std::to_string((int)std::lround(value * s.shown)) + s.unit,
+                   VALUE_X, row_y(1 + i) + 25, SCALE);
+    }
+    for(int i = 0; i < SWITCH_COUNT; i++){
+        Rect r = switch_rect(i);
+        bool on = settings.*SWITCHES[i].value;
+        panel.text(SWITCHES[i].name, LABEL_X, row_y(5 + i) + 25, SCALE);
+        panel.framed(r, 2, PANEL_EDGE, on ? CHOSEN : dark);
+        centered(on ? "On" : "Off", r);
+    }
+    panel.button(DEFAULTS, "Defaults", hover == 1);
+    panel.button(CLOSE, "Close", hover == 2);
+    panel.draw();
+}

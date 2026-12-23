@@ -6,9 +6,9 @@ in vec3 world;
 
 uniform vec3 light;     // where the light is
 uniform float glow;     // how bright it is: 0 is off
+uniform float reach;    // how far it carries
 uniform int inside;     // 1 for the back of the button, seen through its clear front
 
-const float REACH = 0.22;                       // how far the light carries
 const vec3 LIGHT_COLOR = vec3(1.0, 0.96, 0.88); // a little warm
 
 void main()
@@ -23,7 +23,7 @@ void main()
         normal = -normal;
     }
     vec3 to_light = light - world;
-    float away = dot(to_light.xy, to_light.xy) / (REACH * REACH);
+    float away = dot(to_light.xy, to_light.xy) / (reach * reach);
     float lit = glow / ((1.0 + away) * (1.0 + away));
 
     if(inside == 1){
@@ -39,7 +39,7 @@ void main()
     vec3 halfway = normalize(normalize(to_light) + vec3(0.0, 0.0, 1.0));
     float shine = max(dot(normal, halfway), 0.0);
     bool bevel = normal.z < 0.97;
-    float k = lit * (bevel ? 0.85 * pow(shine, 24.0) : 0.38 * pow(shine, 30.0));
+    float k = min(lit * (bevel ? 0.85 * pow(shine, 24.0) : 0.38 * pow(shine, 30.0)), 1.0);
 
     // Lay it over the clear surface, as a layer k opaque
     float alpha = k + ourColor.a * (1.0 - k);

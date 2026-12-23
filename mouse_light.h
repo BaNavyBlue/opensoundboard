@@ -19,8 +19,13 @@ class MOUSE_LIGHT{
         // Set the lighting for everything drawn with the button shader
         void apply(Shader &button_shader) const;
         float x = 0.0f, y = 0.0f;   // logical screen coordinates
-        float glow = 0.0f;          // 0 off to 1 full
+        float glow = 0.0f;          // how bright it is now
+        // Settings (settings.h)
+        float brightness = 1.0f;
+        float size = 1.0f;
+        float lag = 0.03f;          // seconds
     private:
+        float fade = 0.0f;          // 0 off to 1 on
         Uint32 last_update = 0;
 };
 

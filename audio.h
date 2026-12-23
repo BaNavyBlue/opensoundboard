@@ -21,6 +21,12 @@ struct Sound;
 // Start playing, through JACK or else SDL.  Returns false if neither works;
 // message says which it was, or why not.
 bool audio_start(std::string &message);
+// How many frames of sound to ask for at a time, or 0 to let the system
+// choose: fewer means less delay, but too few crackles.  Before
+// audio_start() this only sets it, and PIPEWIRE_LATENCY in the environment
+// wins.  After it, the output is reopened, keeping its JACK connections, and
+// it returns like audio_start().
+bool audio_set_latency(int frames, std::string &message);
 void audio_stop();
 
 // Call this regularly.  Returns true if the output had to change, with

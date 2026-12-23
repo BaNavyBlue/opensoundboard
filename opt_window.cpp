@@ -216,7 +216,7 @@ void OPT_WINDOW::draw_window()
 void OPT_WINDOW::init_fields()
 {
     if(W_TYPE == ESC_WIN){
-        for(int i = 0; i < 4; i++){
+        for(int i = 0; i < 5; i++){
             OPT_FIELD field(shader, text_shader, 0.0, 0.0, i, Characters, ESC_WIN);
             field.model = model;
             field.projection = projection;
@@ -229,8 +229,10 @@ void OPT_WINDOW::init_fields()
         fields[1].TYPE = SAVE;
         fields[2].label = "LOAD";
         fields[2].TYPE = LOAD;
-        fields[3].label = "EXIT";
-        fields[3].TYPE = EXIT;
+        fields[3].label = "SETTINGS";
+        fields[3].TYPE = SETTINGS_ROW;
+        fields[4].label = "EXIT";
+        fields[4].TYPE = EXIT;
     } else if(W_TYPE == BUTTON_WIN){
         for(int i = 0; i < 8; i++){
             OPT_FIELD field(shader, text_shader, 0.0f, 0.0f, i, Characters, BUTTON_WIN);

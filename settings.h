@@ -1,0 +1,33 @@
+/*
+    The board's settings, kept between runs in
+    ~/.config/opensoundboard/settings.json (or under $XDG_CONFIG_HOME).
+
+    They belong to the board, not to a layout.  A setting the file leaves out
+    gets its default, and one that's out of range is brought into it.
+*/
+
+#ifndef SETTINGS_H
+#define SETTINGS_H
+
+#include <string>
+
+struct SETTINGS{
+    int latency = 128;          // frames of sound at a time; 0 lets the system choose
+    float glow = 1.0f;          // the mouse's light: brightness, 0 off to 1.5
+    float glow_size = 1.0f;     // how far it carries, 0.5 to 2
+    float glow_lag = 0.03f;     // seconds it trails the mouse by, 0 to 0.2
+    float meter_fall = 24.0f;   // dB a second, 6 to 60
+    bool reopen_layout = true;  // start with last_layout
+    bool show_info = true;      // the mouse's position and the timer
+    float master = 0.0f;        // the master fader, in dB
+    std::string last_layout;    // the full path of the last one saved or loaded
+};
+
+bool operator==(const SETTINGS &a, const SETTINGS &b);
+
+// Read the settings file.  Defaults if there isn't one, or if it can't be
+// read; then it's renamed to settings.json.bad, not lost.
+SETTINGS load_settings();
+bool save_settings(const SETTINGS &settings);
+
+#endif // SETTINGS_H

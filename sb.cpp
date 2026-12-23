@@ -17,6 +17,7 @@
 #include "color_box.h"
 #include "audio.h"
 #include "master_strip.h"
+#include "settings_box.h"
 #include "viewport.h"
 //#include "shaderx.h"
 
@@ -357,10 +358,16 @@ int main(){
         { "samples/NoticeMe.wav",         "NoticeMe" },
     };
     // First, since sounds are loaded at the output's rate
+    SETTINGS settings = load_settings();
     std::string audio_message;
+    audio_set_latency(settings.latency, audio_message);
     bool audio_ok = audio_start(audio_message);
     printf("Loading Samples\n");
-    for(std::size_t i = 0; i < sizeof(starter) / sizeof(starter[0]); i++){
+    // The last layout, or the starting sounds if there isn't one (or it's gone)
+    std::string layout_message;
+    bool reopen = settings.reopen_layout && !settings.last_layout.empty();
+    bool reopened = reopen && load_layout(button_vec, settings.last_layout, layout_message);
+    for(std::size_t i = 0; !reopened && i < sizeof(starter) / sizeof(starter[0]); i++){
         button_vec[i].label = starter[i].label;
         button_vec[i].set_sample(starter[i].path);   // prints why if it can't
     }
@@ -416,11 +423,13 @@ int main(){
     
     int x = 0, y = 0;
     char thisword[9] = { (char)181, 'B', 'i', 'z', 'q', 'i', 't','!', '\0'};
-    button_vec[0].label = thisword;
+    if(!reopened){
+        button_vec[0].label = thisword;
+    }
 
     // Layouts (NEW, SAVE and LOAD on the Esc menu) and the status line that
     // says how they went.
-    std::string dialog_path;    // where the next layout dialog starts: the last layout saved or loaded
+    std::string dialog_path = reopened ? settings.last_layout : "";    // where the next layout dialog starts: the last layout saved or loaded
     std::string status_text;    // Latin-1, ready to draw
     glm::vec3 status_color(0.6f, 0.8f, 0.6f);
     Uint32 status_until = 0;
@@ -430,7 +439,11 @@ int main(){
         status_until = SDL_GetTicks() + 6000;
         gRenderQuad = true;
     };
-    show_status(audio_message, audio_ok);
+    if(reopen && audio_ok){
+        show_status(layout_message, reopened);
+    } else {
+        show_status(audio_message, audio_ok);
+    }
     // Save As suggests the last layout's file, or layouts/layout.json in the
     // folder the board runs from (made if it isn't there); Open starts in that file's folder.
     auto dialog_start = [&](bool save){
@@ -468,6 +481,19 @@ int main(){
 
     // The master fader and level meter, right of the buttons
     MASTER_STRIP master_strip(&window_shader, &shader, &Characters);
+
+    // SETTINGS on the Esc menu
+    SETTINGS_BOX settings_box(&window_shader, &shader, &Characters);
+    SETTINGS saved_settings = settings, last_settings = settings;
+    Uint32 settings_changed = 0;
+    auto apply_settings = [&](){
+        mouse_light.brightness = settings.glow;
+        mouse_light.size = settings.glow_size;
+        mouse_light.lag = settings.glow_lag;
+        master_strip.fall_speed = settings.meter_fall;
+    };
+    apply_settings();
+    master_strip.set_fader(settings.master);
 
     // Sample Select in a button's window
     int sample_slot = -1;       // the button whose sound is being picked
@@ -551,6 +577,7 @@ int main(){
                     if( ok )
                     {
                         dialog_path = result->path;
+                        settings.last_layout = result->path;
                     }
                     show_status( message, ok );
                 }
@@ -598,6 +625,22 @@ int main(){
                 else if( picked == COLOR_CANCELLED )
                 {
                     color_button( color_box.original() );
+                }
+                continue;
+            }
+
+            //And the settings box, whose changes show at once
+            if( settings_box.is_open() )
+            {
+                int latency = settings.latency;
+                if( settings_box.handleEvent( &e, x, y, settings ) )
+                {
+                    apply_settings();
+                    if( settings.latency != latency )
+                    {
+                        audio_ok = audio_set_latency( settings.latency, audio_message );
+                        show_status( audio_message, audio_ok );
+                    }
                 }
                 continue;
             }
@@ -737,6 +780,8 @@ int main(){
                     dialog_path = dialog_path.substr(0, dialog_path.find_last_of('/') + 1) + "layout.json";
                 }
                 show_status("New board", true);
+            } else if(request == SETTINGS_ROW){
+                settings_box.open();
             } else if(request == SAMPLE){
                 if(file_dialog_open()){
                     show_status("A file dialog is already open", false);
@@ -765,8 +810,24 @@ int main(){
 
         master_strip.update();
         // Off while a window is open: it's in front of the buttons
-        mouse_light.update(x, y, mouse_here && !esc_button && !button_window &&
-                                 !name_box.is_open() && !color_box.is_open());
+        if(settings_box.is_open()){
+            // Circle over the buttons left of the box, to show the settings
+            float turn = SDL_GetTicks() / 700.0f;
+            mouse_light.update(175 + (int)(110 * cosf(turn)), 240 + (int)(80 * sinf(turn)), true);
+        } else {
+            mouse_light.update(x, y, mouse_here && !esc_button && !button_window &&
+                                     !name_box.is_open() && !color_box.is_open());
+        }
+
+        // Save the settings once they've stopped changing for a second
+        settings.master = master_strip.value();
+        if(!(settings == last_settings)){
+            last_settings = settings;
+            settings_changed = SDL_GetTicks();
+        } else if(!(settings == saved_settings) && SDL_TICKS_PASSED(SDL_GetTicks(), settings_changed + 1000)){
+            save_settings(settings);
+            saved_settings = settings;  // even if it failed: don't try every frame
+        }
 
         // deluminate playing button after finished
         if(data.finished){
@@ -807,6 +868,9 @@ int main(){
             if(color_box.is_open()){
                 color_box.draw();
             }
+            if(settings_box.is_open()){
+                settings_box.draw(settings);
+            }
             //test.draw_window();
             ourShader.use();
 
@@ -814,12 +878,12 @@ int main(){
 
             sprintf(mouse_info, "x-pos: %d y-pos: %d", x, y);
            
-            RenderText(&shader, mouse_info, 25.0f, 25.0f, 0.25f, glm::vec3(0.5, 0.8f, 0.2f));
+            if(settings.show_info) RenderText(&shader, mouse_info, 25.0f, 25.0f, 0.25f, glm::vec3(0.5, 0.8f, 0.2f));
             char time_str[256];
             SDL_LockMutex(data.counterLock);
             sprintf(time_str, "Time Elapsed:\n %d:%02d::%02d", data.minutes, data.seconds, data.Hundredths);
             SDL_UnlockMutex(data.counterLock);
-            RenderText(&shader, time_str, 1080.0f, 14.0f, 0.125f, glm::vec3(0.3, 0.7f, 0.9f));
+            if(settings.show_info) RenderText(&shader, time_str, 1080.0f, 14.0f, 0.125f, glm::vec3(0.3, 0.7f, 0.9f));
             if(!status_text.empty() && !SDL_TICKS_PASSED(SDL_GetTicks(), status_until)){
                 RenderText(&shader, status_text, 400.0f, 14.0f, 0.15f, status_color);
             }
@@ -831,6 +895,9 @@ int main(){
 
         //Update screen
         SDL_GL_SwapWindow( gWindow );
+    }
+    if(!(settings == saved_settings)){
+        save_settings(settings);
     }
     //FT_Done_Face(face);
     //Close a layout dialog left open

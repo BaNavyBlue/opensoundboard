@@ -62,6 +62,7 @@ enum FIELD_TYPE{
     NEW = 0,
     SAVE,
     LOAD,
+    SETTINGS_ROW,
     EXIT,
     LABEL,
     SAMPLE,

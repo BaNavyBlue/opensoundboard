@@ -1,0 +1,110 @@
+#include "settings.h"
+
+#include <algorithm>
+#include <cerrno>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <experimental/filesystem>
+#include <fstream>
+#include <tuple>
+#include <nlohmann/json.hpp>
+
+using nlohmann::json;
+using nlohmann::ordered_json;
+namespace fs = std::experimental::filesystem;
+
+static std::string settings_folder()
+{
+    const char *config = getenv("XDG_CONFIG_HOME");
+    if(config != NULL && config[0] == '/'){
+        return std::string(config) + "/opensoundboard";
+    }
+    const char *home = getenv("HOME");
+    return std::string(home != NULL ? home : ".") + "/.config/opensoundboard";
+}
+
+static auto all(const SETTINGS &s)
+{
+    return std::tie(s.latency, s.glow, s.glow_size, s.glow_lag, s.meter_fall,
+                    s.reopen_layout, s.show_info, s.master, s.last_layout);
+}
+
+bool operator==(const SETTINGS &a, const SETTINGS &b)
+{
+    return all(a) == all(b);
+}
+
+static void read(const json &doc, const char *name, float &value, float low, float high)
+{
+    if(doc.contains(name) && doc[name].is_number()){
+        value = std::min(std::max(doc[name].get<float>(), low), high);
+    }
+}
+
+static void read(const json &doc, const char *name, bool &value)
+{
+    if(doc.contains(name) && doc[name].is_boolean()){
+        value = doc[name].get<bool>();
+    }
+}
+
+SETTINGS load_settings()
+{
+    SETTINGS settings;
+    std::string path = settings_folder() + "/settings.json";
+    std::ifstream in(path, std::ios::binary);
+    if(!in){
+        return settings;
+    }
+    json doc = json::parse(in, nullptr, false, true);
+    if(!doc.is_object()){
+        printf("%s isn't valid; using the default settings\n", path.c_str());
+        std::rename(path.c_str(), (path + ".bad").c_str());
+        return settings;
+    }
+    float latency = settings.latency;
+    read(doc, "latency", latency, 0, 4096);
+    settings.latency = (int)latency;
+    read(doc, "glow", settings.glow, 0.0f, 1.5f);
+    read(doc, "glow_size", settings.glow_size, 0.5f, 2.0f);
+    read(doc, "glow_lag", settings.glow_lag, 0.0f, 0.2f);
+    read(doc, "meter_fall", settings.meter_fall, 6.0f, 60.0f);
+    read(doc, "reopen_layout", settings.reopen_layout);
+    read(doc, "show_info", settings.show_info);
+    read(doc, "master", settings.master, -60.0f, 6.0f);
+    if(doc.contains("last_layout") && doc["last_layout"].is_string()){
+        settings.last_layout = doc["last_layout"].get<std::string>();
+    }
+    return settings;
+}
+
+bool save_settings(const SETTINGS &settings)
+{
+    auto tidy = [](float value){ return std::round(value * 1000.0) / 1000.0; };
+    ordered_json doc;
+    doc["latency"] = settings.latency;
+    doc["glow"] = tidy(settings.glow);
+    doc["glow_size"] = tidy(settings.glow_size);
+    doc["glow_lag"] = tidy(settings.glow_lag);
+    doc["meter_fall"] = tidy(settings.meter_fall);
+    doc["reopen_layout"] = settings.reopen_layout;
+    doc["show_info"] = settings.show_info;
+    doc["master"] = tidy(settings.master);
+    doc["last_layout"] = settings.last_layout;
+
+    std::string folder = settings_folder();
+    std::error_code error;
+    fs::create_directories(folder, error);
+    // Swap it in, so a failed save leaves the old settings
+    std::string path = folder + "/settings.json", temp = path + ".tmp";
+    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+    out << doc.dump(2, ' ', false, json::error_handler_t::replace) << "\n";
+    out.close();
+    if(!out || std::rename(temp.c_str(), path.c_str()) != 0){
+        printf("Can't save the settings to %s: %s\n", path.c_str(), strerror(errno));
+        return false;
+    }
+    return true;
+}

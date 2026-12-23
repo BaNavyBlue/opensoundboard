@@ -24,7 +24,6 @@ const float SEGMENT_GAP = 3;
 
 const float TOP_DB = 6.0f;
 const float BOTTOM_DB = -60.0f;
-const float FALL = 24.0f;           // dB a second
 const Uint32 HOLD_MS = 1500;
 
 // 0 at the bottom of the scale to 1 at the top.  The curve gives the loud
@@ -197,7 +196,7 @@ bool MASTER_STRIP::handleEvent(SDL_Event *e, int &x, int &y)
 void MASTER_STRIP::update()
 {
     Uint32 now = SDL_GetTicks();
-    float fall = FALL * (now - last_update) / 1000.0f;
+    float fall = fall_speed * (now - last_update) / 1000.0f;
     last_update = now;
 
     float peaks[2];

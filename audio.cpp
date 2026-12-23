@@ -35,10 +35,13 @@ struct Sound {
 
 namespace {
 
-const int SDL_BLOCK = 512;          // frames: about 11 ms
+const int SDL_SMALLEST = 256;       // frames: it isn't built for less
+const int SDL_DEFAULT = 1024;
 const int DEFAULT_RATE = 48000;
 
 int rate = DEFAULT_RATE;            // set once, before anything is loaded
+bool rate_set = false;
+int latency = 0;                    // frames, or 0 for the system's choice
 
 // ---- Shared with the audio thread ----
 
@@ -151,7 +154,26 @@ void jack_shutdown(void *)
 
 void quiet(const char *) {}
 
-bool start_jack(std::string &message)
+// The ports each output is connected to
+struct Connections {
+    std::vector<std::string> left, right;
+};
+
+std::vector<std::string> connected_to(jack_port_t *port)
+{
+    std::vector<std::string> names;
+    const char **ports = jack_port_get_connections(port);
+    for(const char **p = ports; p != NULL && *p != NULL; p++){
+        names.push_back(*p);
+    }
+    if(ports != NULL){
+        jack_free(ports);
+    }
+    return names;
+}
+
+// Connects to the speakers, or to what it was connected to before
+bool start_jack(std::string &message, const Connections *before = NULL)
 {
     // No server is normal, so don't let the library print a page about it
     jack_set_error_function(quiet);
@@ -161,7 +183,15 @@ bool start_jack(std::string &message)
     if(jack == NULL){
         return false;
     }
-    rate = jack_get_sample_rate(jack);
+    int jack_rate = jack_get_sample_rate(jack);
+    if(rate_set && jack_rate != rate){
+        // The sounds are already converted to the old rate
+        printf("JACK changed from %d to %d Hz; restart the board to use it\n", rate, jack_rate);
+        jack_client_close(jack);
+        jack = NULL;
+        return false;
+    }
+    rate = jack_rate;
     jack_gone = false;
     jack_set_process_callback(jack, jack_process, NULL);
     jack_on_shutdown(jack, jack_shutdown, NULL);
@@ -174,9 +204,19 @@ bool start_jack(std::string &message)
         return false;
     }
 
-    // To the speakers, to begin with
-    const char **speakers = jack_get_ports(jack, NULL, JACK_DEFAULT_AUDIO_TYPE, JackPortIsPhysical | JackPortIsInput);
     bool connected = false;
+    const char **speakers = NULL;
+    if(before != NULL){
+        for(const std::string &port : before->left){
+            jack_connect(jack, jack_port_name(jack_left), port.c_str());
+        }
+        for(const std::string &port : before->right){
+            jack_connect(jack, jack_port_name(jack_right), port.c_str());
+        }
+        connected = true;
+    } else {
+        speakers = jack_get_ports(jack, NULL, JACK_DEFAULT_AUDIO_TYPE, JackPortIsPhysical | JackPortIsInput);
+    }
     if(speakers != NULL && speakers[0] != NULL){
         const char *second = speakers[1] != NULL ? speakers[1] : speakers[0];
         connected = jack_connect(jack, jack_port_name(jack_left), speakers[0]) == 0;
@@ -191,6 +231,10 @@ bool start_jack(std::string &message)
     snprintf(text, sizeof(text), "Sound: JACK, %d Hz, %d samples (%.1f ms)%s", rate, block,
              block * 1000.0 / rate, connected ? "" : ", not connected to speakers");
     message = text;
+    if(latency > 0 && block > latency){
+        // PipeWire keeps the size while another JACK program is running
+        message += "; wanted " + std::to_string(latency) + ", but another program holds it";
+    }
     return true;
 }
 
@@ -212,7 +256,7 @@ bool start_sdl(std::string &message)
     want.freq = rate;
     want.format = AUDIO_F32SYS;
     want.channels = 2;
-    want.samples = SDL_BLOCK;
+    want.samples = latency > 0 ? std::max(latency, SDL_SMALLEST) : SDL_DEFAULT;
     want.callback = sdl_callback;
     if(SDL_InitSubSystem(SDL_INIT_AUDIO) == 0){
         // 0: SDL converts if the device wants another format
@@ -255,9 +299,53 @@ void delete_freed()
 
 } // namespace
 
+// PipeWire's JACK reads this when a client opens.  Other JACK servers have
+// one size for everybody, and ignore it.
+static void request_latency()
+{
+    if(latency > 0){
+        std::string text = std::to_string(latency) + "/" + std::to_string(rate);
+        setenv("PIPEWIRE_LATENCY", text.c_str(), 1);
+    } else {
+        unsetenv("PIPEWIRE_LATENCY");
+    }
+}
+
+bool audio_set_latency(int frames, std::string &message)
+{
+    latency = frames;
+    if(!rate_set){
+        if(getenv("PIPEWIRE_LATENCY") == NULL){
+            request_latency();
+        }
+        return true;
+    }
+    request_latency();
+    bool ok;
+    if(jack != NULL && !jack_gone){
+        Connections before = { connected_to(jack_left), connected_to(jack_right) };
+        jack_client_close(jack);
+        jack = NULL;
+        ok = start_jack(message, &before) || start_sdl(message);
+    } else {
+        if(jack != NULL){
+            jack_client_close(jack);
+            jack = NULL;
+        }
+        if(device != 0){
+            SDL_CloseAudioDevice(device);
+            device = 0;
+        }
+        ok = start_jack(message) || start_sdl(message);
+    }
+    printf("%s\n", message.c_str());
+    return ok;
+}
+
 bool audio_start(std::string &message)
 {
     bool ok = start_jack(message) || start_sdl(message);
+    rate_set = true;
     printf("%s\n", message.c_str());
     return ok;
 }

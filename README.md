@@ -50,6 +50,14 @@ over the strip; double click it to go back to 0 dB, which leaves the sounds as t
 bottom is silent.  The meter shows the peaks after the fader.  The red lamps above it light
 when the sound went over 0 dB, which distorts: click them to put them out.
 
+Settings:
+
+SETTINGS on the Esc menu changes the sound delay, the light that follows the mouse, how fast the
+meter falls, whether the board starts with the last layout saved or loaded, and whether the mouse
+position and timer show.  The sound delay is how many samples are played at a time: fewer is quicker, but if
+the sound crackles pick a bigger number.  These and the master fader are kept in
+~/.config/opensoundboard/settings.json.
+
 Layouts:
 
 Press Esc for the menu.  NEW empties the board, SAVE writes the board's labels, sounds,

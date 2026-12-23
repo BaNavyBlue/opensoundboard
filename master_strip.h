@@ -23,6 +23,10 @@ class MASTER_STRIP{
         bool handleEvent(SDL_Event *e, int &x, int &y);
         // Move the meter.  Call it once a frame.
         void update();
+        // The fader, in dB; the bottom of the scale is silent
+        float value() const { return fader; }
+        void set_fader(float db);
+        float fall_speed = 24.0f;   // the meter's, in dB a second
         void draw(const MOUSE_LIGHT &light);
     private:
         struct Meter {
@@ -37,7 +41,6 @@ class MASTER_STRIP{
         bool dragging = false;
         float grab = 0.0f;      // from the mouse to the middle of the knob
         Uint32 last_update = 0;
-        void set_fader(float db);
 };
 
 #endif // MASTER_STRIP_H
