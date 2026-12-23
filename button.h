@@ -2,6 +2,7 @@
 #define BUTTON_H
 #include "My_Headers.h"
 #include "opt_window.h"
+#include "audio.h"
 
 
 class BUTTON;
@@ -53,7 +54,7 @@ class BUTTON{
         glm::vec4 Top_Left = glm::vec4(-0.75f, 0.25f, -0.1f, 1.0f);
         glm::vec4 Bottom_Right = glm::vec4(0.75f, -0.25f, -0.1f, 1.0f);
         point T_Left, B_Right; // integers bounding boxes for mouse over events
-        Mix_Chunk *sample = NULL;
+        Sound *sample = NULL;
         float r = 0.0f;
         float g = 0.0f;
         float b = 0.0f;

@@ -15,6 +15,7 @@
 #include "file_dialog.h"
 #include "text_box.h"
 #include "color_box.h"
+#include "audio.h"
 #include "viewport.h"
 //#include "shaderx.h"
 
@@ -354,6 +355,9 @@ int main(){
         { "samples/WowIE.wav",            "WowIE" },
         { "samples/NoticeMe.wav",         "NoticeMe" },
     };
+    // First, since sounds are loaded at the output's rate
+    std::string audio_message;
+    bool audio_ok = audio_start(audio_message);
     printf("Loading Samples\n");
     for(std::size_t i = 0; i < sizeof(starter) / sizeof(starter[0]); i++){
         button_vec[i].label = starter[i].label;
@@ -425,6 +429,7 @@ int main(){
         status_until = SDL_GetTicks() + 6000;
         gRenderQuad = true;
     };
+    show_status(audio_message, audio_ok);
     // Save As suggests the last layout's file, or layouts/layout.json in the
     // folder the board runs from (made if it isn't there); Open starts in that file's folder.
     auto dialog_start = [&](bool save){
@@ -730,6 +735,11 @@ int main(){
             }
         }
 
+        // The JACK server went away
+        if(audio_update(audio_message, audio_ok)){
+            show_status(audio_message, audio_ok);
+        }
+
         // deluminate playing button after finished
         if(data.finished){
             button_vec[data.clearID].handleEvent(data.finished);
@@ -883,12 +893,6 @@ bool init()
 					success = false;
 				}
 
-                 //Initialize SDL_mixer
-				if( Mix_OpenAudio( 44100, MIX_DEFAULT_FORMAT, 2, 2048 ) < 0 )
-				{
-					printf( "SDL_mixer could not initialize! SDL_mixer Error: %s\n", Mix_GetError() );
-					success = false;
-				}
 			}
 		}
 	}
@@ -934,13 +938,13 @@ void render()
 
 void close()
 {
-	//Deallocate program
+	//Stop the sound before SDL goes
+	audio_stop();
 
 
 	//Destroy window	
 	SDL_DestroyWindow( gWindow );
 	gWindow = NULL;
-    Mix_Quit();
 	//Quit SDL subsystems
 	SDL_Quit();
 }

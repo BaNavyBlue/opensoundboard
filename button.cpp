@@ -318,20 +318,14 @@ bool BUTTON::set_sample(const std::string &path)
     if(path.empty()){
         return true;
     }
-    // Open the file first: when it's missing, Mix_LoadWAV only says
-    // "NULL src", but SDL_RWFromFile says why.
-    SDL_RWops *file = SDL_RWFromFile(path.c_str(), "rb");
-    if(file == NULL){
-        printf("Can't open sample %s: %s\n", path.c_str(), SDL_GetError());
-        return false;
-    }
-    sample = Mix_LoadWAV_RW(file, 1);   // 1: closes the file
+    std::string error;
+    sample = sound_load(path, error);
     if(sample == NULL){
-        printf("Can't load sample %s: %s\n", path.c_str(), Mix_GetError());
+        printf("Can't load sample %s: %s\n", path.c_str(), error.c_str());
         return false;
     }
-    sampleDuration = ((float)sample->alen) / BYTES_S;
-    set_volume(volume);     // a new chunk starts at full volume
+    sampleDuration = sound_seconds(sample);
+    set_volume(volume);     // a new sound starts at full volume
     return true;
 }
 
@@ -339,7 +333,7 @@ void BUTTON::set_volume(float value)
 {
     volume = glm::clamp(value, 0.0f, 1.0f);
     if(sample != NULL){
-        Mix_VolumeChunk(sample, (int)(volume * MIX_MAX_VOLUME + 0.5f));
+        sound_set_gain(sample, volume);
     }
 }
 
@@ -411,7 +405,7 @@ void BUTTON::clear_sample()
     }
 
     if(sample != NULL){
-        Mix_FreeChunk(sample);   // also stops any channel playing it
+        sound_free(sample);   // also stops it if it's playing
         sample = NULL;
     }
     samplePath.clear();
@@ -512,7 +506,7 @@ void BUTTON::handleEvent( SDL_Event* e, int &x, int &y)
                         ButtonID->push_back(myID);
                         playing = 0.3f;
                         timeRemain = sampleDuration;
-                        Mix_PlayChannel( -1, sample, 0 );
+                        sound_play(sample);
                     }
                     SDL_UnlockMutex(counterLock);
 

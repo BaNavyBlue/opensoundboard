@@ -20,25 +20,28 @@ will need to be
 for calling the filesystem if you're not specifying namespace alias's
 you will have to use std::experimental::filesystem to use any of the filesystem stuff.
 
-Besides needing OpenGL, you will need SDL2_mixer, SDL2_image, SDL2_ttf.
+Besides needing OpenGL, you will need SDL2, JACK, libsndfile and libsamplerate.
 you will also need the freetype2 library, and nlohmann/json for saving layouts.
 Saving and loading layouts opens a file dialog with zenity, so have that installed too
 (most desktops already do).
 
-On Arch: sudo pacman -S nlohmann-json zenity
+On Arch: sudo pacman -S sdl2-compat pipewire-jack libsndfile libsamplerate nlohmann-json zenity
 
 
 sudo apt install libglm-dev
 
 sudo apt-get install -y libfreetype6-dev
 
-sudo apt-get install -y libsdl2-mixer-dev
-
-sudo apt-get install libsdl2-image-dev
-
-sudo apt-get install libsdl2-ttf-dev
+sudo apt-get install libsdl2-dev libjack-jackd2-dev libsndfile1-dev libsamplerate0-dev
 
 sudo apt-get install nlohmann-json3-dev zenity
+
+Sound output:
+
+If a JACK server is running when the board starts (on PipeWire, install pipewire-jack), the board
+is a JACK client called OpenSoundBoard.  Its outputs, out_left and out_right, start out connected
+to the speakers and can be connected to anything else too: OBS's JACK Input Client, plugin hosts
+and so on.  With no JACK server it plays to the default output.
 
 Layouts:
 

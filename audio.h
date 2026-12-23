@@ -1,0 +1,39 @@
+/*
+    The board's own mixer: loads sound files and plays them, any number at
+    once up to one per button.
+
+    It plays through JACK when a JACK server (or PipeWire's stand-in for one)
+    is running, as a client called "OpenSoundBoard" with the outputs out_left
+    and out_right, connected to the speakers to begin with.  Otherwise, or if
+    the server goes away, it plays through SDL to the default output.
+
+    Call everything here from the main thread.  Nothing here makes the audio
+    thread wait: see the top of audio.cpp.
+*/
+
+#ifndef AUDIO_H
+#define AUDIO_H
+
+#include <string>
+
+struct Sound;
+
+// Start playing, through JACK or else SDL.  Returns false if neither works;
+// message says which it was, or why not.
+bool audio_start(std::string &message);
+void audio_stop();
+
+// Call this regularly.  Returns true if the output had to change, with
+// message saying what happened; ok is false if there's no sound now.
+bool audio_update(std::string &message, bool &ok);
+
+// Load a wav, ogg, flac, mp3... Returns NULL if it can't, with error saying why.
+Sound *sound_load(const std::string &path, std::string &error);
+// Stop the sound if it's playing, and free it.
+void sound_free(Sound *sound);
+void sound_play(Sound *sound);
+// 0 silent to 1 full; one that's playing changes right away.
+void sound_set_gain(Sound *sound, float gain);
+float sound_seconds(const Sound *sound);
+
+#endif // AUDIO_H

@@ -8,7 +8,6 @@
 #include <stdlib.h>
 #include <glad/glad.h>
 #include <SDL2/SDL_opengl.h>
-#include <SDL2/SDL_mixer.h>
 #include <stdio.h>
 #include <string.h>
 #include <iostream>
@@ -29,7 +28,6 @@
 //#include "free_type_funcs.h"
 
 #define TEN_MS 10000u
-#define BYTES_S 176400u
 #define TEN_MS_F 0.01f
 #define TAN_35DEG 0.70020753820969f
 #define SXTN_X_NINE 1.7777777777778f

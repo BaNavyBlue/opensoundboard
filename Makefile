@@ -1,6 +1,6 @@
 #OBJS specifies which files to compile as part of the project
 MAIN = sb.cpp
-SRC = ./src/glad.c button.cpp opt_window.cpp opt_field.cpp layout.cpp file_dialog.cpp text_box.cpp color_box.cpp panel.cpp viewport.cpp
+SRC = ./src/glad.c button.cpp opt_window.cpp opt_field.cpp layout.cpp file_dialog.cpp text_box.cpp color_box.cpp panel.cpp viewport.cpp audio.cpp
 
 
 OBJS = $(MAIN) $(SRC)
@@ -14,7 +14,7 @@ CC = g++
 COMPILER_FLAGS = -std=c++17 -Wall
 
 #LINKER_FLAGS specifies the libraries we're linking against
-LINKER_FLAGS = -lSDL2 -lSDL2_image -lSDL2_ttf -lSDL2_mixer -lGLU -lGL -ldl -lfreetype -lstdc++fs
+LINKER_FLAGS = -lSDL2 -ljack -lsndfile -lsamplerate -lGLU -lGL -ldl -lfreetype -lstdc++fs
 
 #OBJ_NAME specifies the name of our exectuable
 OBJ_NAME = button

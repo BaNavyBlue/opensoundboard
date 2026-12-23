@@ -1,0 +1,370 @@
+/*
+    The audio thread (JACK's or SDL's) runs mix() for each block of sound.
+    With small blocks it has a few milliseconds, so it must never wait for
+    the main thread: no locks, no allocating, no files, no printing.
+
+    - Plays go to it through a ring buffer.
+    - A sound's gain and "stopped" are atomics it reads once a block.
+    - A freed sound is only marked stopped.  The main thread deletes it later,
+      once a whole block has been mixed since, when nothing can be using it.
+*/
+
+#include "audio.h"
+
+#include <SDL2/SDL.h>
+#include <jack/jack.h>
+#include <samplerate.h>
+#include <sndfile.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cerrno>
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+struct Sound {
+    std::vector<float> samples;     // left, right, left, right... at the mixer's rate
+    std::size_t frames = 0;
+    std::atomic<float> gain{1.0f};
+    std::atomic<bool> stopped{false};
+};
+
+namespace {
+
+const int SDL_BLOCK = 512;          // frames: about 11 ms
+const int DEFAULT_RATE = 48000;
+
+int rate = DEFAULT_RATE;            // set once, before anything is loaded
+
+// ---- Shared with the audio thread ----
+
+const unsigned RING_SIZE = 256;     // a power of 2
+Sound *ring[RING_SIZE];
+std::atomic<unsigned> ring_in{0};   // only the main thread changes this
+std::atomic<unsigned> ring_out{0};  // only the audio thread changes this
+std::atomic<unsigned> blocks{0};    // blocks mixed so far
+
+// ---- The audio thread's own ----
+
+struct Voice {
+    Sound *sound;
+    std::size_t at;                 // the next frame to play
+    float gain;                     // where the last block's gain ended
+};
+const int MAX_VOICES = 64;
+Voice voices[MAX_VOICES];
+int voice_count = 0;
+
+// Add one block of everything playing to left and right, which are step
+// floats apart: 1 for JACK's separate buffers, 2 for SDL's interleaved one.
+void mix(float *left, float *right, int step, std::size_t frames)
+{
+    for(std::size_t i = 0; i < frames; i++){
+        left[i * step] = right[i * step] = 0.0f;
+    }
+
+    unsigned out = ring_out.load();
+    unsigned in = ring_in.load();
+    for(; out != in; out++){
+        Sound *sound = ring[out % RING_SIZE];
+        if(voice_count < MAX_VOICES && !sound->stopped.load()){
+            voices[voice_count++] = { sound, 0, sound->gain.load() };
+        }
+    }
+    ring_out.store(out);
+
+    for(int v = 0; v < voice_count; ){
+        Voice &voice = voices[v];
+        const Sound &sound = *voice.sound;
+        // Slide to a new gain (or to silence, when stopped) over the block:
+        // a jump would click
+        bool stopped = sound.stopped.load();
+        float target = stopped ? 0.0f : sound.gain.load();
+        float slope = (target - voice.gain) / frames;
+        std::size_t count = std::min(frames, sound.frames - voice.at);
+        const float *from = sound.samples.data() + voice.at * 2;
+        for(std::size_t i = 0; i < count; i++){
+            float gain = voice.gain + slope * (i + 1);
+            left[i * step] += from[i * 2] * gain;
+            right[i * step] += from[i * 2 + 1] * gain;
+        }
+        voice.gain = target;
+        voice.at += count;
+        if(stopped || voice.at >= sound.frames){
+            voice = voices[--voice_count];
+        } else {
+            v++;
+        }
+    }
+    blocks.fetch_add(1);
+}
+
+// ---- JACK ----
+
+jack_client_t *jack = NULL;
+jack_port_t *jack_left = NULL, *jack_right = NULL;
+std::atomic<bool> jack_gone{false};
+
+int jack_process(jack_nframes_t frames, void *)
+{
+    float *left = (float*)jack_port_get_buffer(jack_left, frames);
+    float *right = (float*)jack_port_get_buffer(jack_right, frames);
+    if(left != NULL && right != NULL && frames > 0){
+        mix(left, right, 1, frames);
+    }
+    return 0;
+}
+
+void jack_shutdown(void *)
+{
+    jack_gone = true;
+}
+
+void quiet(const char *) {}
+
+bool start_jack(std::string &message)
+{
+    // No server is normal, so don't let the library print a page about it
+    jack_set_error_function(quiet);
+    jack_set_info_function(quiet);
+    jack_status_t status;
+    jack = jack_client_open("OpenSoundBoard", JackNoStartServer, &status);
+    if(jack == NULL){
+        return false;
+    }
+    rate = jack_get_sample_rate(jack);
+    jack_gone = false;
+    jack_set_process_callback(jack, jack_process, NULL);
+    jack_on_shutdown(jack, jack_shutdown, NULL);
+    jack_left = jack_port_register(jack, "out_left", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput | JackPortIsTerminal, 0);
+    jack_right = jack_port_register(jack, "out_right", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput | JackPortIsTerminal, 0);
+    if(jack_left == NULL || jack_right == NULL || jack_activate(jack) != 0){
+        printf("JACK is running, but the board can't join it\n");
+        jack_client_close(jack);
+        jack = NULL;
+        return false;
+    }
+
+    // To the speakers, to begin with
+    const char **speakers = jack_get_ports(jack, NULL, JACK_DEFAULT_AUDIO_TYPE, JackPortIsPhysical | JackPortIsInput);
+    bool connected = false;
+    if(speakers != NULL && speakers[0] != NULL){
+        const char *second = speakers[1] != NULL ? speakers[1] : speakers[0];
+        connected = jack_connect(jack, jack_port_name(jack_left), speakers[0]) == 0;
+        connected = jack_connect(jack, jack_port_name(jack_right), second) == 0 && connected;
+    }
+    if(speakers != NULL){
+        jack_free(speakers);
+    }
+
+    int block = jack_get_buffer_size(jack);
+    char text[128];
+    snprintf(text, sizeof(text), "Sound: JACK, %d Hz, %d samples (%.1f ms)%s", rate, block,
+             block * 1000.0 / rate, connected ? "" : ", not connected to speakers");
+    message = text;
+    return true;
+}
+
+// ---- SDL ----
+
+SDL_AudioDeviceID device = 0;
+
+void SDLCALL sdl_callback(void *, Uint8 *stream, int bytes)
+{
+    float *out = (float*)stream;
+    mix(out, out + 1, 2, bytes / (2 * sizeof(float)));
+}
+
+bool start_sdl(std::string &message)
+{
+    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_APP_NAME, "Open Sound Board");
+    SDL_AudioSpec want, have;
+    SDL_zero(want);
+    want.freq = rate;
+    want.format = AUDIO_F32SYS;
+    want.channels = 2;
+    want.samples = SDL_BLOCK;
+    want.callback = sdl_callback;
+    if(SDL_InitSubSystem(SDL_INIT_AUDIO) == 0){
+        // 0: SDL converts if the device wants another format
+        device = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+    }
+    if(device == 0){
+        message = std::string("No sound: ") + SDL_GetError();
+        return false;
+    }
+    SDL_PauseAudioDevice(device, 0);
+    char text[128];
+    snprintf(text, sizeof(text), "Sound: default output, no JACK server (%.1f ms)", have.samples * 1000.0 / have.freq);
+    message = text;
+    return true;
+}
+
+// ---- The main thread's own ----
+
+struct Freed {
+    Sound *sound;
+    unsigned block;                 // blocks when it was marked stopped
+};
+std::vector<Freed> freed;
+
+void delete_freed()
+{
+    unsigned now = blocks.load();
+    for(std::size_t i = 0; i < freed.size(); ){
+        // The first block to finish may have started before the mark; the
+        // second can't have
+        if(now - freed[i].block >= 2){
+            delete freed[i].sound;
+            freed[i] = freed.back();
+            freed.pop_back();
+        } else {
+            i++;
+        }
+    }
+}
+
+} // namespace
+
+bool audio_start(std::string &message)
+{
+    bool ok = start_jack(message) || start_sdl(message);
+    printf("%s\n", message.c_str());
+    return ok;
+}
+
+void audio_stop()
+{
+    if(jack != NULL){
+        jack_client_close(jack);
+        jack = NULL;
+    }
+    if(device != 0){
+        SDL_CloseAudioDevice(device);
+        device = 0;
+    }
+    // Nothing is mixing now
+    voice_count = 0;
+    ring_out.store(ring_in.load());
+    for(const Freed &f : freed){
+        delete f.sound;
+    }
+    freed.clear();
+}
+
+bool audio_update(std::string &message, bool &ok)
+{
+    delete_freed();
+    if(jack == NULL || !jack_gone){
+        return false;
+    }
+    // Carry on through SDL, at the rate the sounds were loaded for
+    jack_client_close(jack);
+    jack = NULL;
+    ok = start_sdl(message);
+    if(ok){
+        message = "The JACK server stopped; playing to the default output";
+    }
+    printf("%s\n", message.c_str());
+    return true;
+}
+
+Sound *sound_load(const std::string &path, std::string &error)
+{
+    // Open it here first: libsndfile only says "System error"
+    FILE *test = fopen(path.c_str(), "rb");
+    if(test == NULL){
+        error = strerror(errno);
+        return NULL;
+    }
+    fclose(test);
+
+    SF_INFO info;
+    memset(&info, 0, sizeof(info));
+    SNDFILE *file = sf_open(path.c_str(), SFM_READ, &info);
+    if(file == NULL){
+        error = sf_strerror(NULL);
+        return NULL;
+    }
+
+    // Read to the end instead of trusting info.frames, a guess for some mp3s
+    std::vector<float> stereo;
+    const int channels = info.channels;
+    const int CHUNK = 4096;
+    std::vector<float> chunk((std::size_t)CHUNK * channels);
+    sf_count_t got;
+    while((got = sf_readf_float(file, chunk.data(), CHUNK)) > 0){
+        for(sf_count_t i = 0; i < got; i++){
+            const float *frame = &chunk[i * channels];
+            float left = frame[0];
+            float right = channels > 1 ? frame[1] : frame[0];
+            if(channels >= 5){
+                // Surround: speech is mostly in the center
+                left = 0.6f * left + 0.4f * frame[2];
+                right = 0.6f * right + 0.4f * frame[2];
+            }
+            stereo.push_back(left);
+            stereo.push_back(right);
+        }
+    }
+    sf_close(file);
+    if(stereo.empty()){
+        error = "there's no sound in it";
+        return NULL;
+    }
+
+    if(info.samplerate != rate){
+        double ratio = (double)rate / info.samplerate;
+        std::vector<float> converted(((std::size_t)(stereo.size() / 2 * ratio) + 16) * 2);
+        SRC_DATA data;
+        memset(&data, 0, sizeof(data));
+        data.data_in = stereo.data();
+        data.input_frames = stereo.size() / 2;
+        data.data_out = converted.data();
+        data.output_frames = converted.size() / 2;
+        data.src_ratio = ratio;
+        int failed = src_simple(&data, SRC_SINC_MEDIUM_QUALITY, 2);
+        if(failed || data.output_frames_gen == 0){
+            error = failed ? src_strerror(failed) : "it's too short";
+            return NULL;
+        }
+        converted.resize(data.output_frames_gen * 2);
+        stereo.swap(converted);
+    }
+
+    Sound *sound = new Sound;
+    sound->samples.swap(stereo);
+    sound->samples.shrink_to_fit();
+    sound->frames = sound->samples.size() / 2;
+    return sound;
+}
+
+void sound_free(Sound *sound)
+{
+    if(sound == NULL){
+        return;
+    }
+    sound->stopped = true;
+    freed.push_back({ sound, blocks.load() });
+}
+
+void sound_play(Sound *sound)
+{
+    unsigned in = ring_in.load();
+    // Full only if nothing is taking them, because there's no output
+    if(in - ring_out.load() < RING_SIZE){
+        ring[in % RING_SIZE] = sound;
+        ring_in.store(in + 1);
+    }
+}
+
+void sound_set_gain(Sound *sound, float gain)
+{
+    sound->gain = gain;
+}
+
+float sound_seconds(const Sound *sound)
+{
+    return (float)sound->frames / rate;
+}
