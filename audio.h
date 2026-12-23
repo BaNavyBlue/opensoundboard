@@ -45,8 +45,13 @@ float sound_seconds(const Sound *sound);
 // The master fader, over everything the board plays: 1 leaves it as it is,
 // 0 is silent.  It can go above 1.
 void audio_set_master(float gain);
-// The highest level each side reached since the last call, after the master
-// fader: 1 is full scale, and anything above it clips at the speakers.
+// The limiter, after the master fader: when it's on, nothing goes over
+// ceiling, where 1 is full scale.
+void audio_set_limiter(bool on, float ceiling);
+// The most it turned the sound down since the last call, as a gain: 1 is not at all.
+float audio_take_limiting();
+// The highest level each side reached since the last call, after the
+// limiter: 1 is full scale, and anything above it clips at the speakers.
 void audio_take_peaks(float &left, float &right);
 
 #endif // AUDIO_H

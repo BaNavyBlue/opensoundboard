@@ -9,6 +9,10 @@ Also https://lazyfoo.net/ for SDL examples.
 
 Notes on compiling:
 
+It needs a compiler with C++20 (g++ 11 or later), for Cycfi Q (https://github.com/cycfi/q), the DSP
+library the limiter is made with.  The parts of Q v1.5.5 it uses are in include/q and include/infra,
+under the MIT license.
+
 If you're using an older version of gcc/g++ to compile
 
 **#include <filesystem>**
@@ -47,8 +51,13 @@ Master fader and meter:
 
 The strip on the right sets how loud the whole board is.  Drag the fader or roll the mouse wheel
 over the strip; double click it to go back to 0 dB, which leaves the sounds as they are.  The
-bottom is silent.  The meter shows the peaks after the fader.  The red lamps above it light
+bottom is silent.  The meter shows the peaks after the fader and the limiter.  The red lamps above it light
 when the sound went over 0 dB, which distorts: click them to put them out.
+
+The limiter keeps the output from distorting, however many sounds play at once: it turns the sound
+down just before a peak that would go over its ceiling, and back up after.  The lamp under the meter
+lights while it does.  SETTINGS turns it off or sets the ceiling, which starts at -1 dB.  It delays
+the sound by 1.5 ms, on or off.
 
 Settings:
 

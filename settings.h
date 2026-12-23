@@ -22,6 +22,8 @@ struct SETTINGS{
     float master = 0.0f;        // the master fader, in dB
     std::string background;     // a picture's full path, or see background.h
     float background_light = 0.5f;  // its brightness, 0 to 1
+    bool limiter = true;        // hold the output under the ceiling
+    float ceiling = -1.0f;      // in dB, -12 to 0
     std::string last_layout;    // the full path of the last one saved or loaded
 };
 

@@ -4,14 +4,15 @@
     the main thread: no locks, no allocating, no files, no printing.
 
     - Plays go to it through a ring buffer.
-    - A sound's gain and "stopped", and the master gain, are atomics it reads
+    - A sound's gain and "stopped", the master gain and the limiter's settings are atomics it reads
       once a block.
-    - It leaves the levels for the meter in two atomics.
+    - It leaves the levels for the meter in atomics.
     - A freed sound is only marked stopped.  The main thread deletes it later,
       once a whole block has been mixed since, when nothing can be using it.
 */
 
 #include "audio.h"
+#include "limiter.h"
 
 #include <SDL2/SDL.h>
 #include <jack/jack.h>
@@ -24,6 +25,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <vector>
 
 struct Sound {
@@ -51,6 +53,9 @@ std::atomic<unsigned> ring_in{0};   // only the main thread changes this
 std::atomic<unsigned> ring_out{0};  // only the audio thread changes this
 std::atomic<unsigned> blocks{0};    // blocks mixed so far
 std::atomic<float> master{1.0f};
+std::atomic<bool> limit{true};
+std::atomic<float> limit_ceiling{0.891f};
+std::atomic<float> limit_most{0.0f};    // the most the limiter cut since the main thread last took it
 std::atomic<float> peak_left{0.0f}, peak_right{0.0f};   // since the main thread last took them
 
 // ---- The audio thread's own ----
@@ -64,6 +69,14 @@ const int MAX_VOICES = 64;
 Voice voices[MAX_VOICES];
 int voice_count = 0;
 float master_now = 1.0f;            // where the last block's master gain ended
+std::unique_ptr<LIMITER> limiter;   // made before the thread starts, once the rate is known
+
+void make_limiter()
+{
+    if(!limiter){
+        limiter.reset(new LIMITER(rate));
+    }
+}
 
 void raise_peak(std::atomic<float> &peak, float level)
 {
@@ -117,11 +130,15 @@ void mix(float *left, float *right, int step, std::size_t frames)
 
     float master_target = master.load();
     float master_slope = (master_target - master_now) / frames;
-    float high_left = 0.0f, high_right = 0.0f;
     for(std::size_t i = 0; i < frames; i++){
         float gain = master_now + master_slope * (i + 1);
         left[i * step] *= gain;
         right[i * step] *= gain;
+    }
+    raise_peak(limit_most, limiter->process(left, right, step, frames, limit.load(), limit_ceiling.load()));
+
+    float high_left = 0.0f, high_right = 0.0f;
+    for(std::size_t i = 0; i < frames; i++){
         high_left = std::max(high_left, std::fabs(left[i * step]));
         high_right = std::max(high_right, std::fabs(right[i * step]));
     }
@@ -192,6 +209,7 @@ bool start_jack(std::string &message, const Connections *before = NULL)
         return false;
     }
     rate = jack_rate;
+    make_limiter();
     jack_gone = false;
     jack_set_process_callback(jack, jack_process, NULL);
     jack_on_shutdown(jack, jack_shutdown, NULL);
@@ -251,6 +269,7 @@ void SDLCALL sdl_callback(void *, Uint8 *stream, int bytes)
 bool start_sdl(std::string &message)
 {
     SDL_SetHint(SDL_HINT_AUDIO_DEVICE_APP_NAME, "Open Sound Board");
+    make_limiter();
     SDL_AudioSpec want, have;
     SDL_zero(want);
     want.freq = rate;
@@ -500,6 +519,17 @@ float sound_seconds(const Sound *sound)
 void audio_set_master(float gain)
 {
     master = gain;
+}
+
+void audio_set_limiter(bool on, float ceiling)
+{
+    limit = on;
+    limit_ceiling = ceiling;
+}
+
+float audio_take_limiting()
+{
+    return 1.0f - limit_most.exchange(0.0f);
 }
 
 void audio_take_peaks(float &left, float &right)

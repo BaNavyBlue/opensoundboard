@@ -4,9 +4,11 @@
 
     The fader and the meter share one scale in dB.  0 dB on the fader leaves
     the sound as it is; 0 dB on the meter is full scale.  The meter shows
-    peaks, measured after the fader: it jumps up at once and falls slowly,
+    peaks, measured after the fader and the limiter: it jumps up at once and falls slowly,
     with one segment that stays lit at the highest one for a moment.  The lamps above
     it light when the output goes over 0 dB, and stay lit until clicked.
+    The lamp under it lights while the limiter (limiter.h) turns the sound
+    down, with how many dB beside its name.
 */
 
 #ifndef MASTER_STRIP_H
@@ -27,6 +29,7 @@ class MASTER_STRIP{
         float value() const { return fader; }
         void set_fader(float db);
         float fall_speed = 24.0f;   // the meter's, in dB a second
+        bool limiter_on = true;
         void draw(const MOUSE_LIGHT &light);
     private:
         struct Meter {
@@ -37,6 +40,7 @@ class MASTER_STRIP{
         };
         PANEL panel;
         Meter meters[2];        // left, right
+        float limiting = 0.0f;  // dB the limiter turns it down by, falling like the meter
         float fader = 0.0f;     // dB; the bottom of the scale is silent
         bool dragging = false;
         float grab = 0.0f;      // from the mouse to the middle of the knob

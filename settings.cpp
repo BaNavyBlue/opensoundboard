@@ -29,7 +29,7 @@ static auto all(const SETTINGS &s)
 {
     return std::tie(s.latency, s.glow, s.glow_size, s.glow_lag, s.meter_fall,
                     s.reopen_layout, s.show_info, s.master, s.background,
-                    s.background_light, s.last_layout);
+                    s.background_light, s.limiter, s.ceiling, s.last_layout);
 }
 
 bool operator==(const SETTINGS &a, const SETTINGS &b)
@@ -79,6 +79,8 @@ SETTINGS load_settings()
         settings.background = doc["background"].get<std::string>();
     }
     read(doc, "background_light", settings.background_light, 0.0f, 1.0f);
+    read(doc, "limiter", settings.limiter);
+    read(doc, "ceiling", settings.ceiling, -12.0f, 0.0f);
     if(doc.contains("last_layout") && doc["last_layout"].is_string()){
         settings.last_layout = doc["last_layout"].get<std::string>();
     }
@@ -99,6 +101,8 @@ bool save_settings(const SETTINGS &settings)
     doc["master"] = tidy(settings.master);
     doc["background"] = settings.background;
     doc["background_light"] = tidy(settings.background_light);
+    doc["limiter"] = settings.limiter;
+    doc["ceiling"] = tidy(settings.ceiling);
     doc["last_layout"] = settings.last_layout;
 
     std::string folder = settings_folder();

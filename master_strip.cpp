@@ -199,6 +199,12 @@ void MASTER_STRIP::update()
     float fall = fall_speed * (now - last_update) / 1000.0f;
     last_update = now;
 
+    float limited = -gain_to_db(audio_take_limiting());
+    if(limited > 0.0f || limiting > 0.0f){
+        gRenderQuad = true;
+    }
+    limiting = glm::max(limited, limiting - fall);
+
     float peaks[2];
     audio_take_peaks(peaks[0], peaks[1]);
     for(int i = 0; i < 2; i++){
@@ -258,6 +264,18 @@ void MASTER_STRIP::draw(const MOUSE_LIGHT &light)
         }
         centered(i == 0 ? "L" : "R", x + METER_W / 2, 634, 0.14f);
     }
+
+    // The limiter's lamp: fully lit at 3 dB
+    const float meters_w = METER_X[1] + METER_W - METER_X[0];
+    bool working = limiting > 0.05f;
+    draw_well(panel, { METER_X[0] - 3, 641, meters_w + 6, 12 });
+    draw_segment(panel, { METER_X[0], 643, meters_w, 8 }, glm::vec3(1.0f, 0.5f, 0.05f),
+                 working ? glm::min(0.35f + limiting / 4.6f, 1.0f) : 0.0f);
+    char limit_text[24] = "";
+    if(working){
+        snprintf(limit_text, sizeof(limit_text), "Limiter -%.1f", limiting);
+    }
+    centered(working ? limit_text : limiter_on ? "Limiter" : "Limiter off", METER_X[0] + meters_w / 2, 669, 0.12f);
 
     // The fader
     draw_well(panel, { TRACK.x, TRACK.y - 6, TRACK.w, TRACK.h + 12 });

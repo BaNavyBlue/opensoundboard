@@ -493,6 +493,8 @@ int main(){
         mouse_light.size = settings.glow_size;
         mouse_light.lag = settings.glow_lag;
         master_strip.fall_speed = settings.meter_fall;
+        master_strip.limiter_on = settings.limiter;
+        audio_set_limiter(settings.limiter, powf(10.0f, settings.ceiling / 20.0f));
     };
     apply_settings();
     master_strip.set_fader(settings.master);

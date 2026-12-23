@@ -1,6 +1,6 @@
 #OBJS specifies which files to compile as part of the project
 MAIN = sb.cpp
-SRC = ./src/glad.c button.cpp opt_window.cpp opt_field.cpp layout.cpp file_dialog.cpp text_box.cpp color_box.cpp panel.cpp viewport.cpp audio.cpp master_strip.cpp mouse_light.cpp settings.cpp settings_box.cpp background.cpp
+SRC = ./src/glad.c button.cpp opt_window.cpp opt_field.cpp layout.cpp file_dialog.cpp text_box.cpp color_box.cpp panel.cpp viewport.cpp audio.cpp master_strip.cpp mouse_light.cpp settings.cpp settings_box.cpp background.cpp limiter.cpp
 
 
 OBJS = $(MAIN) $(SRC)
@@ -11,7 +11,8 @@ CC = g++
 
 #COMPILER_FLAGS specifies the additional compilation options we're using
 # -w suppresses all warnings
-COMPILER_FLAGS = -std=c++17 -Wall
+# Cycfi Q (include/q) needs C++20, and -fno-strict-aliasing once optimized
+COMPILER_FLAGS = -std=c++20 -O2 -fno-strict-aliasing -Wall
 
 #LINKER_FLAGS specifies the libraries we're linking against
 LINKER_FLAGS = -lSDL2 -ljack -lsndfile -lsamplerate -lGLU -lGL -ldl -lfreetype -lstdc++fs
