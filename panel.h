@@ -9,6 +9,10 @@
 
 #include "My_Headers.h"
 
+// Text with a thin edge, dark around a light color and light around a dark
+// one.  y goes up here, as in RenderText (sb.cpp).
+void RenderOutlined(Shader *shader, const std::string &text, float x, float y, float scale, glm::vec3 color);
+
 struct Rect { float x, y, w, h; };
 
 class PANEL{
@@ -29,6 +33,9 @@ class PANEL{
         void text(const std::string &s, float x, float y, float scale);
         // Width in font pixels: multiply by the scale it's drawn at
         unsigned int width(const std::string &s) const;
+        // For all the text.  Outlined text can be read over a picture.
+        glm::vec3 text_color = glm::vec3(1.0f);
+        bool outlined = false;
         // Draw everything added since the last draw(), the text on top
         void draw();
     private:

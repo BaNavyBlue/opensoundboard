@@ -20,6 +20,14 @@ const glm::vec3 PRESETS[] = {
 };
 const int PRESET_COUNT = sizeof(PRESETS) / sizeof(PRESETS[0]);
 
+const glm::vec3 TEXT_PRESETS[PRESET_COUNT] = {
+    { 1.0f, 1.0f, 1.0f }, { 0.7f, 0.7f, 0.7f }, { 0.3f, 0.3f, 0.3f }, { 0.0f, 0.0f, 0.0f },
+    { 1.0f, 0.95f, 0.4f }, { 1.0f, 0.7f, 0.1f }, { 1.0f, 0.4f, 0.1f }, { 1.0f, 0.25f, 0.25f }, // yellow, amber, orange, red
+    { 0.4f, 1.0f, 0.4f }, { 0.3f, 1.0f, 1.0f }, { 0.45f, 0.7f, 1.0f }, { 1.0f, 0.6f, 0.9f }    // green, cyan, sky, pink
+};
+
+const float BESIDE = -242;      // from the usual place to left of the master strip
+
 Rect preset_rect(int i)
 {
     return { 1050.0f + (i % 4) * 54, 104.0f + (i / 4) * 44, 46, 36 };
@@ -37,8 +45,9 @@ COLOR_BOX::COLOR_BOX(Shader *win_shader, Shader *text, std::map<char, Character>
 {
 }
 
-void COLOR_BOX::open(const std::string &box_title, glm::vec3 start)
+void COLOR_BOX::open(const std::string &box_title, glm::vec3 start, COLOR_USE use)
 {
+    color_use = use;
     title = box_title;
     color = start_color = start;
     hover = 0;
@@ -53,11 +62,29 @@ void COLOR_BOX::close()
     gRenderQuad = true;
 }
 
+float COLOR_BOX::brightest() const
+{
+    return color_use == BUTTON_COLOR ? BRIGHTEST : 1.0f;
+}
+
+const glm::vec3 *COLOR_BOX::presets() const
+{
+    return color_use == BUTTON_COLOR ? PRESETS : TEXT_PRESETS;
+}
+
+Rect COLOR_BOX::placed(Rect r) const
+{
+    if(color_use == BOARD_TEXT_COLOR){
+        r.x += BESIDE;
+    }
+    return r;
+}
+
 // Set the dragged slider from the mouse.  Did it change the color?
 bool COLOR_BOX::slide(int x)
 {
-    Rect r = slider_rect(dragging);
-    float value = glm::clamp((x - r.x) / r.w, 0.0f, 1.0f) * BRIGHTEST;
+    Rect r = placed(slider_rect(dragging));
+    float value = glm::clamp((x - r.x) / r.w, 0.0f, 1.0f) * brightest();
     if(value == color[dragging]){
         return false;
     }
@@ -76,7 +103,7 @@ COLOR_BOX_RESULT COLOR_BOX::handleEvent(SDL_Event *e, int &x, int &y)
         }
     } else if(e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP){
         getLogicalMouseState(&x, &y);
-        int over = PANEL::inside(CONFIRM, x, y) ? 1 : PANEL::inside(CANCEL, x, y) ? 2 : 0;
+        int over = PANEL::inside(placed(CONFIRM), x, y) ? 1 : PANEL::inside(placed(CANCEL), x, y) ? 2 : 0;
         if(over != hover){
             hover = over;
             gRenderQuad = true;
@@ -88,13 +115,13 @@ COLOR_BOX_RESULT COLOR_BOX::handleEvent(SDL_Event *e, int &x, int &y)
                 result = COLOR_CANCELLED;
             }
             for(int i = 0; i < PRESET_COUNT; i++){
-                if(PANEL::inside(preset_rect(i), x, y)){
-                    color = PRESETS[i];
+                if(PANEL::inside(placed(preset_rect(i)), x, y)){
+                    color = presets()[i];
                     result = COLOR_CHANGED;
                 }
             }
             for(int i = 0; i < 3; i++){
-                if(PANEL::inside(slider_rect(i), x, y)){
+                if(PANEL::inside(placed(slider_rect(i)), x, y)){
                     dragging = i;
                 }
             }
@@ -115,25 +142,25 @@ COLOR_BOX_RESULT COLOR_BOX::handleEvent(SDL_Event *e, int &x, int &y)
 void COLOR_BOX::draw()
 {
     const glm::vec4 white(1.0f);
-    panel.framed(BOX, 4, PANEL_EDGE, PANEL_BACK);
-    panel.text(title, 1050, 90, 0.17f);
+    panel.framed(placed(BOX), 4, PANEL_EDGE, PANEL_BACK);
+    panel.text(title, placed(BOX).x + 14, 90, 0.17f);
     for(int i = 0; i < PRESET_COUNT; i++){
-        bool chosen = PRESETS[i] == color;
-        panel.framed(preset_rect(i), chosen ? 4 : 1, chosen ? white : glm::vec4(0.5f, 0.5f, 0.5f, 1.0f),
-                     glm::vec4(PRESETS[i], 1.0f));
+        bool chosen = presets()[i] == color;
+        panel.framed(placed(preset_rect(i)), chosen ? 4 : 1, chosen ? white : glm::vec4(0.5f, 0.5f, 0.5f, 1.0f),
+                     glm::vec4(presets()[i], 1.0f));
     }
     const char *names[] = { "R", "G", "B" };
     for(int i = 0; i < 3; i++){
-        Rect r = slider_rect(i);
-        float along = glm::clamp(color[i] / BRIGHTEST, 0.0f, 1.0f) * r.w;
+        Rect r = placed(slider_rect(i));
+        float along = glm::clamp(color[i] / brightest(), 0.0f, 1.0f) * r.w;
         glm::vec4 fill(0.15f, 0.15f, 0.15f, 1.0f);
         fill[i] = 0.7f;
-        panel.text(names[i], 1052, r.y + 19, 0.18f);
+        panel.text(names[i], r.x - 28, r.y + 19, 0.18f);
         panel.framed(r, 1, PANEL_EDGE, glm::vec4(0.0f, 0.0f, 0.0f, 1.0f));
         panel.rect({ r.x + 1, r.y + 1, glm::max(along - 2, 0.0f), r.h - 2 }, fill);
         panel.rect({ r.x + along - 3, r.y - 3, 6, r.h + 6 }, white);
     }
-    panel.button(CONFIRM, "Confirm", hover == 1);
-    panel.button(CANCEL, "Cancel", hover == 2);
+    panel.button(placed(CONFIRM), "Confirm", hover == 1);
+    panel.button(placed(CANCEL), "Cancel", hover == 2);
     panel.draw();
 }

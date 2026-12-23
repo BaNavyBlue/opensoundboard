@@ -73,6 +73,11 @@ The board comes with a picture of metal pipes and wires.  To use your own, open 
 menu and click Picture (.jpg, .png or .bmp); None leaves it black.  Background light sets how bright
 it is.  backgrounds/make_pipes.py draws the picture that comes with the board.
 
+Text color:
+
+Text color in SETTINGS has a color for the names on the buttons and one for the text on the
+background, which gets a thin dark or light edge so it can be read over any picture.
+
 Layouts:
 
 Press Esc for the menu.  NEW empties the board, SAVE writes the board's labels, sounds,

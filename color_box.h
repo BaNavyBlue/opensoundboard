@@ -1,9 +1,10 @@
 /*
-    A box for picking a button's color: ready-made colors, sliders for red,
+    A box for picking a color, a button's or the text's: ready-made colors, sliders for red,
     green and blue, and Confirm and Cancel.
 
     It sits in the empty strip right of the buttons, so the button can show
-    the color while it's being picked.  While it is open it takes all keyboard
+    the color while it's being picked; or beside that strip, when the color is
+    for the text in it.  While it is open it takes all keyboard
     and mouse input.  Enter confirms and Esc cancels.
 */
 
@@ -19,10 +20,17 @@ enum COLOR_BOX_RESULT{
     COLOR_CANCELLED     // put original() back
 };
 
+enum COLOR_USE{
+    BUTTON_COLOR = 0,
+    LABEL_COLOR,        // the names on the buttons
+    BOARD_TEXT_COLOR    // the text on the background
+};
+
 class COLOR_BOX{
     public:
         COLOR_BOX(Shader *win_shader, Shader *text, std::map<char, Character> *Chars);
-        void open(const std::string &title, glm::vec3 start);
+        void open(const std::string &title, glm::vec3 start, COLOR_USE use = BUTTON_COLOR);
+        COLOR_USE use() const { return color_use; }
         void close();
         bool is_open() const { return opened; }
         glm::vec3 value() const { return color; }
@@ -35,11 +43,16 @@ class COLOR_BOX{
         PANEL panel;
         bool opened = false;
         std::string title;
+        COLOR_USE color_use = BUTTON_COLOR;
         glm::vec3 color;
         glm::vec3 start_color;
         int hover = 0;          // 0 nothing, 1 Confirm, 2 Cancel
         int dragging = -1;      // the slider being dragged: 0 red, 1 green, 2 blue
         bool slide(int x);
+        // How bright the sliders go, the ready-made colors, and where things are
+        float brightest() const;
+        const glm::vec3 *presets() const;
+        Rect placed(Rect r) const;
 };
 
 #endif // COLOR_BOX_H

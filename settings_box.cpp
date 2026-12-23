@@ -18,7 +18,7 @@ const glm::vec4 CHOSEN(0.0f, 0.35f, 0.55f, 1.0f);
 
 float row_y(int row)
 {
-    return 82.0f + row * 47;
+    return 82.0f + row * 43;
 }
 
 // Row 0: latency
@@ -68,7 +68,19 @@ int background_chosen(const SETTINGS &settings)
     return settings.background == BACKGROUND_PIPES ? 0 : settings.background == BACKGROUND_NONE ? 2 : 1;
 }
 
-// Rows 8 to 10: on or off
+// Row 8: the text colors
+const struct { const char *name; COLOR_USE use; glm::vec3 SETTINGS::*value; } TEXTS[] = {
+    { "Buttons", LABEL_COLOR,      &SETTINGS::label_color },
+    { "Board",   BOARD_TEXT_COLOR, &SETTINGS::text_color },
+};
+const int TEXT_COUNT = 2;
+
+Rect text_rect(int i)
+{
+    return { CONTROL_X + i * 156, row_y(8), 150, 36 };
+}
+
+// Rows 9 to 11: on or off
 struct Switch { const char *name; bool SETTINGS::*value; };
 const Switch SWITCHES[] = {
     { "Limiter",            &SETTINGS::limiter },
@@ -79,7 +91,7 @@ const int SWITCH_COUNT = 3;
 
 Rect switch_rect(int i)
 {
-    return { CONTROL_X, row_y(8 + i), 100, 36 };
+    return { CONTROL_X, row_y(9 + i), 100, 36 };
 }
 
 } // namespace
@@ -101,6 +113,13 @@ bool SETTINGS_BOX::picture_wanted()
 {
     bool wanted = pick_picture;
     pick_picture = false;
+    return wanted;
+}
+
+COLOR_USE SETTINGS_BOX::color_wanted()
+{
+    COLOR_USE wanted = pick_color;
+    pick_color = BUTTON_COLOR;
     return wanted;
 }
 
@@ -144,6 +163,12 @@ bool SETTINGS_BOX::handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings)
                     } else {
                         settings.background = i == 0 ? BACKGROUND_PIPES : BACKGROUND_NONE;
                     }
+                }
+            }
+            for(int i = 0; i < TEXT_COUNT; i++){
+                if(PANEL::inside(text_rect(i), x, y)){
+                    pick_color = TEXTS[i].use;
+                    close = true;       // to show the board; the caller opens this again
                 }
             }
             for(int i = 0; i < SWITCH_COUNT; i++){
@@ -208,10 +233,17 @@ void SETTINGS_BOX::draw(const SETTINGS &settings)
         panel.framed(r, 2, PANEL_EDGE, background_chosen(settings) == i ? CHOSEN : dark);
         centered(BACKGROUNDS[i], r);
     }
+    panel.text("Text color", LABEL_X, row_y(8) + 25, SCALE);
+    for(int i = 0; i < TEXT_COUNT; i++){
+        Rect r = text_rect(i);
+        panel.framed(r, 2, PANEL_EDGE, dark);
+        panel.framed({ r.x + 8, r.y + 8, 32, r.h - 16 }, 1, PANEL_EDGE, glm::vec4(settings.*TEXTS[i].value, 1.0f));
+        centered(TEXTS[i].name, { r.x + 40, r.y, r.w - 40, r.h });
+    }
     for(int i = 0; i < SWITCH_COUNT; i++){
         Rect r = switch_rect(i);
         bool on = settings.*SWITCHES[i].value;
-        panel.text(SWITCHES[i].name, LABEL_X, row_y(8 + i) + 25, SCALE);
+        panel.text(SWITCHES[i].name, LABEL_X, row_y(9 + i) + 25, SCALE);
         panel.framed(r, 2, PANEL_EDGE, on ? CHOSEN : dark);
         centered(on ? "On" : "Off", r);
     }

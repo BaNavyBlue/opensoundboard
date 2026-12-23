@@ -433,11 +433,11 @@ int main(){
     // says how they went.
     std::string dialog_path = reopened ? settings.last_layout : "";    // where the next layout dialog starts: the last layout saved or loaded
     std::string status_text;    // Latin-1, ready to draw
-    glm::vec3 status_color(0.6f, 0.8f, 0.6f);
+    bool status_ok = true;
     Uint32 status_until = 0;
     auto show_status = [&](const std::string &message, bool ok){
         status_text = utf8_to_latin1(message);
-        status_color = ok ? glm::vec3(0.6f, 0.8f, 0.6f) : glm::vec3(1.0f, 0.5f, 0.3f);
+        status_ok = ok;
         status_until = SDL_GetTicks() + 6000;
         gRenderQuad = true;
     };
@@ -468,10 +468,24 @@ int main(){
     TEXT_BOX name_box(&window_shader, &shader, &Characters);
     int name_slot = -1;         // the button being renamed
 
+    // The master fader and level meter, right of the buttons
+    MASTER_STRIP master_strip(&window_shader, &shader, &Characters);
+
     // Color in a button's window
     COLOR_BOX color_box(&window_shader, &shader, &Characters);
     int color_slot = -1;        // the button being colored
     auto color_button = [&](glm::vec3 color){
+        if(color_box.use() == LABEL_COLOR){
+            settings.label_color = BUTTON::Label_Color = color;
+            gRenderQuad = true;
+            return;
+        }
+        if(color_box.use() == BOARD_TEXT_COLOR){
+            settings.text_color = color;
+            master_strip.set_text_color(color);
+            gRenderQuad = true;
+            return;
+        }
         button_vec[color_slot].Button_Color = color;
         button_vec[color_slot].init_button();
         gRenderQuad = true;
@@ -480,9 +494,6 @@ int main(){
     // The light that follows the mouse
     MOUSE_LIGHT mouse_light;
     bool mouse_here = false;    // over the window
-
-    // The master fader and level meter, right of the buttons
-    MASTER_STRIP master_strip(&window_shader, &shader, &Characters);
 
     // SETTINGS on the Esc menu
     SETTINGS_BOX settings_box(&window_shader, &shader, &Characters);
@@ -494,6 +505,8 @@ int main(){
         mouse_light.lag = settings.glow_lag;
         master_strip.fall_speed = settings.meter_fall;
         master_strip.limiter_on = settings.limiter;
+        master_strip.set_text_color(settings.text_color);
+        BUTTON::Label_Color = settings.label_color;
         audio_set_limiter(settings.limiter, powf(10.0f, settings.ceiling / 20.0f));
     };
     apply_settings();
@@ -663,6 +676,10 @@ int main(){
                 {
                     color_button( color_box.original() );
                 }
+                if( !color_box.is_open() && color_box.use() != BUTTON_COLOR )
+                {
+                    settings_box.open();    // back to where it was opened from
+                }
                 continue;
             }
 
@@ -685,6 +702,15 @@ int main(){
                         bool ok = background.set( settings.background, message );
                         show_status( message, ok );
                     }
+                }
+                COLOR_USE text = settings_box.color_wanted();
+                if( text == LABEL_COLOR )
+                {
+                    color_box.open( "Button text", settings.label_color, text );
+                }
+                else if( text == BOARD_TEXT_COLOR )
+                {
+                    color_box.open( "Board text", settings.text_color, text );
                 }
                 if( settings_box.picture_wanted() )
                 {
@@ -909,8 +935,8 @@ int main(){
             }
             //glDisable(GL_CULL_FACE);
             glDisable(GL_DEPTH_TEST);
-            // The color box goes in the same place
-            if(!color_box.is_open()){
+            // The color box goes in the same place, unless it's for this text
+            if(!color_box.is_open() || color_box.use() == BOARD_TEXT_COLOR){
                 master_strip.draw(mouse_light);
             }
             if(esc_button){
@@ -935,14 +961,14 @@ int main(){
 
             sprintf(mouse_info, "x-pos: %d y-pos: %d", x, y);
            
-            if(settings.show_info) RenderText(&shader, mouse_info, 25.0f, 25.0f, 0.25f, glm::vec3(0.5, 0.8f, 0.2f));
+            if(settings.show_info) RenderOutlined(&shader, mouse_info, 25.0f, 25.0f, 0.25f, settings.text_color);
             char time_str[256];
             SDL_LockMutex(data.counterLock);
             sprintf(time_str, "Time Elapsed:\n %d:%02d::%02d", data.minutes, data.seconds, data.Hundredths);
             SDL_UnlockMutex(data.counterLock);
-            if(settings.show_info) RenderText(&shader, time_str, 1080.0f, 14.0f, 0.125f, glm::vec3(0.3, 0.7f, 0.9f));
+            if(settings.show_info) RenderOutlined(&shader, time_str, 1080.0f, 14.0f, 0.125f, settings.text_color);
             if(!status_text.empty() && !SDL_TICKS_PASSED(SDL_GetTicks(), status_until)){
-                RenderText(&shader, status_text, 400.0f, 14.0f, 0.15f, status_color);
+                RenderOutlined(&shader, status_text, 400.0f, 14.0f, 0.15f, status_ok ? settings.text_color : glm::vec3(1.0f, 0.5f, 0.3f));
             }
 
 

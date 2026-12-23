@@ -30,6 +30,7 @@ class MASTER_STRIP{
         void set_fader(float db);
         float fall_speed = 24.0f;   // the meter's, in dB a second
         bool limiter_on = true;
+        void set_text_color(glm::vec3 color) { panel.text_color = color; }
         void draw(const MOUSE_LIGHT &light);
     private:
         struct Meter {

@@ -50,6 +50,7 @@ class BUTTON{
         glm::mat4 model;
         glm::mat4 view;
         glm::mat4 projection;
+        static glm::vec3 Label_Color;   // every button's name (settings.h)
         glm::vec3 Button_Color = glm::vec3(0.3f, 0.0f, 0.3f); // Purples
         glm::vec4 Top_Left = glm::vec4(-0.75f, 0.25f, -0.1f, 1.0f);
         glm::vec4 Bottom_Right = glm::vec4(0.75f, -0.25f, -0.1f, 1.0f);

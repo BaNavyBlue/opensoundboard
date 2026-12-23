@@ -2,6 +2,16 @@
 
 void RenderText(Shader *shader, std::string text, float x, float y, float scale, glm::vec3 color); // sb.cpp
 
+void RenderOutlined(Shader *shader, const std::string &text, float x, float y, float scale, glm::vec3 color)
+{
+    float light = glm::dot(color, glm::vec3(0.30f, 0.59f, 0.11f));
+    glm::vec3 edge(light > 0.4f ? 0.0f : 0.85f);
+    for(int i = 0; i < 4; i++){
+        RenderText(shader, text, x + (i & 1 ? 1.0f : -1.0f), y + (i & 2 ? 1.0f : -1.0f), scale, edge);
+    }
+    RenderText(shader, text, x, y, scale, color);
+}
+
 PANEL::PANEL(Shader *win_shader, Shader *text, std::map<char, Character> *Chars)
 {
     shader = win_shader;
@@ -94,7 +104,11 @@ void PANEL::draw()
     vertices.clear();
 
     for(const Line &line : lines){
-        RenderText(text_shader, line.s, line.x, SCREEN_HEIGHT - line.y, line.scale, glm::vec3(1.0f));
+        if(outlined){
+            RenderOutlined(text_shader, line.s, line.x, SCREEN_HEIGHT - line.y, line.scale, text_color);
+        } else {
+            RenderText(text_shader, line.s, line.x, SCREEN_HEIGHT - line.y, line.scale, text_color);
+        }
     }
     lines.clear();
 }

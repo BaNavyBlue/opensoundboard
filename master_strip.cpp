@@ -129,6 +129,7 @@ MASTER_STRIP::MASTER_STRIP(Shader *win_shader, Shader *text, std::map<char, Char
     for(Meter &meter : meters){
         meter = { BOTTOM_DB, BOTTOM_DB, 0, false };
     }
+    panel.outlined = true;
     set_fader(0.0f);
 }
 

@@ -7,6 +7,7 @@
 #ifndef SETTINGS_BOX_H
 #define SETTINGS_BOX_H
 
+#include "color_box.h"
 #include "panel.h"
 #include "settings.h"
 
@@ -20,10 +21,14 @@ class SETTINGS_BOX{
         bool handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings);
         // Was Picture clicked since the last call?  The caller opens the dialog.
         bool picture_wanted();
+        // The text color clicked since the last call, or BUTTON_COLOR for neither.
+        // The caller opens the color box.
+        COLOR_USE color_wanted();
         void draw(const SETTINGS &settings);
     private:
         PANEL panel;
         bool pick_picture = false;
+        COLOR_USE pick_color = BUTTON_COLOR;
         bool opened = false;
         int hover = 0;          // 0 nothing, 1 Defaults, 2 Close
         int dragging = -1;      // the slider being dragged

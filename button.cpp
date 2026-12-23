@@ -64,6 +64,8 @@ void BUTTON::draw_button(/*glm::mat4 position*/){
     draw_body();
 }
 
+glm::vec3 BUTTON::Label_Color = glm::vec3(0.0f);
+
 void BUTTON::init_back(){
 
     // Merely for special effects with the color helps the button look jewel like
@@ -150,7 +152,6 @@ void BUTTON::draw_text()
 
     float scale = 1.0f;
 
-    glm::vec3 color = glm::vec3(0.0f);   
 
     unsigned int textModelLoc = glGetUniformLocation(Button_Text->ID, "model");
     unsigned int textViewLoc  = glGetUniformLocation(Button_Text->ID, "view");
@@ -165,7 +166,7 @@ void BUTTON::draw_text()
     Button_Text->setMat4("view", view);
     Button_Text->setMat4("projection", projection);
  
-    Button_Text->setVec3("textColor", color);
+    Button_Text->setVec3("textColor", Label_Color);
 
     unsigned int char_count = 0;
     // iterate through all characters

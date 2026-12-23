@@ -9,6 +9,7 @@
 #ifndef SETTINGS_H
 #define SETTINGS_H
 
+#include <glm/glm.hpp>
 #include <string>
 
 struct SETTINGS{
@@ -24,6 +25,8 @@ struct SETTINGS{
     float background_light = 0.5f;  // its brightness, 0 to 1
     bool limiter = true;        // hold the output under the ceiling
     float ceiling = -1.0f;      // in dB, -12 to 0
+    glm::vec3 label_color = glm::vec3(0.0f);    // the names on the buttons
+    glm::vec3 text_color = glm::vec3(1.0f);     // the text on the background
     std::string last_layout;    // the full path of the last one saved or loaded
 };
 

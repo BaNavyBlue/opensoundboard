@@ -29,7 +29,8 @@ static auto all(const SETTINGS &s)
 {
     return std::tie(s.latency, s.glow, s.glow_size, s.glow_lag, s.meter_fall,
                     s.reopen_layout, s.show_info, s.master, s.background,
-                    s.background_light, s.limiter, s.ceiling, s.last_layout);
+                    s.background_light, s.limiter, s.ceiling,
+                    s.label_color, s.text_color, s.last_layout);
 }
 
 bool operator==(const SETTINGS &a, const SETTINGS &b)
@@ -49,6 +50,25 @@ static void read(const json &doc, const char *name, bool &value)
     if(doc.contains(name) && doc[name].is_boolean()){
         value = doc[name].get<bool>();
     }
+}
+
+// Colors are kept as "#rrggbb"
+static void read(const json &doc, const char *name, glm::vec3 &value)
+{
+    unsigned int r, g, b;
+    char extra;
+    if(doc.contains(name) && doc[name].is_string() &&
+       sscanf(doc[name].get<std::string>().c_str(), "#%2x%2x%2x%c", &r, &g, &b, &extra) == 3){
+        value = glm::vec3(r, g, b) / 255.0f;
+    }
+}
+
+static std::string color_text(const glm::vec3 &color)
+{
+    glm::ivec3 c = glm::round(glm::clamp(color, 0.0f, 1.0f) * 255.0f);
+    char text[32];
+    snprintf(text, sizeof(text), "#%02x%02x%02x", c.r, c.g, c.b);
+    return text;
 }
 
 SETTINGS load_settings()
@@ -81,6 +101,8 @@ SETTINGS load_settings()
     read(doc, "background_light", settings.background_light, 0.0f, 1.0f);
     read(doc, "limiter", settings.limiter);
     read(doc, "ceiling", settings.ceiling, -12.0f, 0.0f);
+    read(doc, "label_color", settings.label_color);
+    read(doc, "text_color", settings.text_color);
     if(doc.contains("last_layout") && doc["last_layout"].is_string()){
         settings.last_layout = doc["last_layout"].get<std::string>();
     }
@@ -103,6 +125,8 @@ bool save_settings(const SETTINGS &settings)
     doc["background_light"] = tidy(settings.background_light);
     doc["limiter"] = settings.limiter;
     doc["ceiling"] = tidy(settings.ceiling);
+    doc["label_color"] = color_text(settings.label_color);
+    doc["text_color"] = color_text(settings.text_color);
     doc["last_layout"] = settings.last_layout;
 
     std::string folder = settings_folder();
