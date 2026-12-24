@@ -1,6 +1,6 @@
 /*
     The box MIC, over the mic's fader, opens: which input the mic is, how much
-    to boost it, and whether you hear yourself.  It sits left of the faders,
+    to boost it, whether you hear yourself, and the voice effects (voice.h).  It sits left of the faders,
     which still work while it's open.  Close, Enter or Esc closes it.
 */
 
@@ -21,14 +21,19 @@ class MIC_BOX{
         // changes the mic's settings right away; connecting to
         // settings.mic_input is up to the caller.
         void handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings);
+        // Call this every frame: it moves the gate's and compressor's meters
+        void update();
         void draw(const SETTINGS &settings);
     private:
         PANEL panel;
         bool opened = false;
         std::vector<std::string> inputs;
         std::string current;
-        bool dragging = false;  // the boost
+        int dragging = -1;      // which slider, or -1
         bool hover = false;     // over Close
+        float gate_level = -100.0f, squeezed = 0.0f;    // dB
+        bool gate_open = false;
+        Uint32 last_update = 0;
 };
 
 #endif // MIC_BOX_H

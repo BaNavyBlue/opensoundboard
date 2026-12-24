@@ -22,6 +22,17 @@
 
 struct Sound;
 
+// The mic's effects: see voice.h
+const float VOICE_GATE_OFF = -80.0f;
+struct VOICE {
+    bool on = false;
+    float low_cut = 80.0f;          // Hz, 20 to 300
+    float gate = -50.0f;            // dB it opens at, to -20; VOICE_GATE_OFF is always open
+    float bass = 0.0f, mid = 0.0f, treble = 0.0f;   // dB, -12 to 12
+    float squeeze = 0.5f;           // how much the compressor does, 0 to 1
+    bool operator==(const VOICE &) const = default;
+};
+
 // Start playing, through JACK or else SDL.  Returns false if neither works;
 // message says which it was, or why not.
 bool audio_start(std::string &message);
@@ -59,10 +70,16 @@ std::vector<std::string> audio_mic_inputs();
 std::string audio_mic_open(const std::string &input);
 // Change the input it's connected to.
 bool audio_mic_use(const std::string &input);
-// gain is what it's multiplied by; hear plays it on the speakers too.
-void audio_set_mic(bool live, float gain, bool hear);
-// Its highest level since the last call, with its gain, even while muted.
+// It's multiplied by boost before its effects and by level after them; hear
+// plays it on the speakers too.
+void audio_set_mic(bool live, float boost, float level, bool hear);
+void audio_set_voice(const VOICE &voice);
+// Its highest level since the last call, after all that, even while muted.
 float audio_take_mic_peak();
+// For setting the effects, since the last call: the highest level that
+// reached the gate, whether it's open now, and the most the compressor
+// turned it down, in dB.
+void audio_take_voice(float &gate_level, bool &gate_open, float &squeezed);
 
 // The limiter, after the master fader: when it's on, nothing goes over
 // ceiling, where 1 is full scale.

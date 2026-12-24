@@ -30,7 +30,7 @@ static auto all(const SETTINGS &s)
     return std::tie(s.latency, s.glow, s.glow_size, s.glow_lag, s.meter_fall,
                     s.reopen_layout, s.show_info, s.master, s.background,
                     s.background_light, s.limiter, s.ceiling,
-                    s.label_color, s.text_color, s.mic_level, s.mic_boost, s.mic_hear, s.mic_input,
+                    s.label_color, s.text_color, s.mic_level, s.mic_boost, s.mic_hear, s.mic_input, s.voice,
                     s.last_layout);
 }
 
@@ -108,6 +108,13 @@ SETTINGS load_settings()
     if(doc.contains("mic_input") && doc["mic_input"].is_string()){
         settings.mic_input = doc["mic_input"].get<std::string>();
     }
+    read(doc, "voice_effects", settings.voice.on);
+    read(doc, "voice_low_cut", settings.voice.low_cut, 20.0f, 300.0f);
+    read(doc, "voice_gate", settings.voice.gate, VOICE_GATE_OFF, -20.0f);
+    read(doc, "voice_bass", settings.voice.bass, -12.0f, 12.0f);
+    read(doc, "voice_mid", settings.voice.mid, -12.0f, 12.0f);
+    read(doc, "voice_treble", settings.voice.treble, -12.0f, 12.0f);
+    read(doc, "voice_compressor", settings.voice.squeeze, 0.0f, 1.0f);
     read(doc, "label_color", settings.label_color);
     read(doc, "text_color", settings.text_color);
     if(doc.contains("last_layout") && doc["last_layout"].is_string()){
@@ -136,6 +143,13 @@ bool save_settings(const SETTINGS &settings)
     doc["mic_boost"] = tidy(settings.mic_boost);
     doc["mic_hear"] = settings.mic_hear;
     doc["mic_input"] = settings.mic_input;
+    doc["voice_effects"] = settings.voice.on;
+    doc["voice_low_cut"] = tidy(settings.voice.low_cut);
+    doc["voice_gate"] = tidy(settings.voice.gate);
+    doc["voice_bass"] = tidy(settings.voice.bass);
+    doc["voice_mid"] = tidy(settings.voice.mid);
+    doc["voice_treble"] = tidy(settings.voice.treble);
+    doc["voice_compressor"] = tidy(settings.voice.squeeze);
     doc["label_color"] = color_text(settings.label_color);
     doc["text_color"] = color_text(settings.text_color);
     doc["last_layout"] = settings.last_layout;

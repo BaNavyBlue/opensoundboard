@@ -147,6 +147,7 @@ bool SETTINGS_BOX::handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings)
                 defaults.mic_boost = settings.mic_boost;
                 defaults.mic_hear = settings.mic_hear;
                 defaults.mic_input = settings.mic_input;
+                defaults.voice = settings.voice;
                 settings = defaults;
             }
             close = over == 2;

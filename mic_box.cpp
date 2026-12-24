@@ -1,20 +1,62 @@
 #include "mic_box.h"
 #include "viewport.h"
 
+#include <algorithm>
 #include <cmath>
 
 extern bool gRenderQuad;
 
 namespace {
 
-const Rect BOX   = { 596,  60, 436, 262 };
+const Rect BOX   = { 596,  60, 436, 570 };
 const Rect INPUT = { 616, 134, 396,  36 };      // click for the next input
-const Rect BOOST = { 700, 190, 226,  28 };
 const Rect HEAR  = { 776, 236, 100,  36 };
-const Rect CLOSE = { 892, 272, 120,  38 };
+const Rect CLOSE = { 892, 582, 120,  36 };
+const Rect VOICE_ON = { 776, 330, 100, 34 };
 const float LABEL_X = 616, SCALE = 0.17f;
-const float MOST_BOOST = 30.0f;                 // dB
-const glm::vec4 CHOSEN(0.0f, 0.35f, 0.55f, 1.0f), DARK(0.15f, 0.15f, 0.15f, 1.0f);
+
+struct Slider {
+    const char *name;
+    float y;
+    float low, high, step;
+    float &(*value)(SETTINGS &);
+    float start;                                // double click for this
+};
+const VOICE START;
+const Slider SLIDERS[] = {
+    { "Boost",      190,   0,  30, 1,     [](SETTINGS &s) -> float & { return s.mic_boost; },     0 },
+    { "Low cut",    378,  20, 300, 5,     [](SETTINGS &s) -> float & { return s.voice.low_cut; }, START.low_cut },
+    { "Noise gate", 412, VOICE_GATE_OFF, -20, 1, [](SETTINGS &s) -> float & { return s.voice.gate; }, START.gate },
+    { "Bass",       446, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.bass; },    0 },
+    { "Mid",        480, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.mid; },     0 },
+    { "Treble",     514, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.treble; },  0 },
+    { "Compress",   548,   0,   1, 0.05f, [](SETTINGS &s) -> float & { return s.voice.squeeze; }, START.squeeze },
+};
+const int SLIDER_COUNT = sizeof(SLIDERS) / sizeof(SLIDERS[0]);
+enum { BOOST, LOW_CUT, GATE, BASS, MID, TREBLE, SQUEEZE };
+
+Rect slider_rect(int i)
+{
+    return { 716, SLIDERS[i].y, 210, 24 };
+}
+
+std::string value_text(int i, float value)
+{
+    char text[32];
+    if(i == LOW_CUT){
+        snprintf(text, sizeof(text), "%.0f Hz", value);
+    } else if(i == SQUEEZE){
+        snprintf(text, sizeof(text), "%.0f%%", value * 100);
+    } else if(i == GATE){
+        snprintf(text, sizeof(text), value <= VOICE_GATE_OFF ? "Off" : "%.0f dB", value);
+    } else {
+        snprintf(text, sizeof(text), "%+.0f dB", value);
+    }
+    return text;
+}
+
+const glm::vec4 CHOSEN(0.0f, 0.35f, 0.55f, 1.0f), DARK(0.15f, 0.15f, 0.15f, 1.0f), GRAY(0.3f, 0.3f, 0.3f, 1.0f),
+                GREEN(0.2f, 0.9f, 0.3f, 1.0f), RED(0.9f, 0.25f, 0.2f, 1.0f), AMBER(1.0f, 0.7f, 0.1f, 1.0f);
 
 } // namespace
 
@@ -28,7 +70,10 @@ void MIC_BOX::open(const std::vector<std::string> &names, const std::string &in_
     inputs = names;
     current = in_use;
     opened = true;
-    dragging = hover = false;
+    dragging = -1;
+    hover = false;
+    gate_level = -100.0f;
+    squeezed = 0.0f;
     gRenderQuad = true;
 }
 
@@ -60,17 +105,44 @@ void MIC_BOX::handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings)
             std::size_t at = std::find(inputs.begin(), inputs.end(), current) - inputs.begin();
             current = inputs[at + 1 < inputs.size() ? at + 1 : 0];
             settings.mic_input = current;
-        } else if(PANEL::inside(BOOST, x, y)){
-            dragging = true;
         } else if(PANEL::inside(HEAR, x, y)){
             settings.mic_hear = !settings.mic_hear;
+        } else if(PANEL::inside(VOICE_ON, x, y)){
+            settings.voice.on = !settings.voice.on;
+        }
+        for(int i = 0; i < SLIDER_COUNT; i++){
+            if(PANEL::inside(slider_rect(i), x, y)){
+                if(e->button.clicks == 2){
+                    SLIDERS[i].value(settings) = SLIDERS[i].start;
+                } else {
+                    dragging = i;
+                }
+            }
         }
     }
-    if(dragging){
-        settings.mic_boost = std::round(glm::clamp((x - BOOST.x) / BOOST.w, 0.0f, 1.0f) * MOST_BOOST);
+    if(dragging >= 0){
+        const Slider &s = SLIDERS[dragging];
+        Rect r = slider_rect(dragging);
+        float value = s.low + glm::clamp((x - r.x) / r.w, 0.0f, 1.0f) * (s.high - s.low);
+        s.value(settings) = std::round(value / s.step) * s.step;
     }
     if(e->type == SDL_MOUSEBUTTONUP && e->button.button == SDL_BUTTON_LEFT){
-        dragging = false;
+        dragging = -1;
+    }
+}
+
+void MIC_BOX::update()
+{
+    Uint32 now = SDL_GetTicks();
+    float fall = 40.0f * (now - last_update) / 1000.0f;
+    last_update = now;
+    // Taken even while it's closed, so that it doesn't open with an old peak
+    float level, down;
+    audio_take_voice(level, gate_open, down);
+    if(opened){
+        gate_level = std::max(level > 0.0f ? 20.0f * std::log10(level) : -100.0f, std::max(gate_level - fall, -100.0f));
+        squeezed = std::max(down, squeezed - fall);
+        gRenderQuad = true;
     }
 }
 
@@ -88,18 +160,40 @@ void MIC_BOX::draw(const SETTINGS &settings)
     panel.framed(INPUT, 2, PANEL_EDGE, DARK);
     centered(inputs.empty() ? "No inputs found" : current, INPUT);
 
-    float along = settings.mic_boost / MOST_BOOST * BOOST.w;
-    panel.text("Boost", LABEL_X, BOOST.y + 21, SCALE);
-    panel.framed(BOOST, 1, PANEL_EDGE, black);
-    panel.rect({ BOOST.x + 1, BOOST.y + 1, glm::max(along - 2, 0.0f), BOOST.h - 2 }, CHOSEN);
-    panel.rect({ BOOST.x + along - 3, BOOST.y - 3, 6, BOOST.h + 6 }, white);
-    panel.text("+" + std::to_string((int)std::lround(settings.mic_boost)) + " dB", 942, BOOST.y + 21, SCALE);
+    SETTINGS shown = settings;
+    for(int i = 0; i < SLIDER_COUNT; i++){
+        const Slider &s = SLIDERS[i];
+        Rect r = slider_rect(i);
+        bool works = i == BOOST || settings.voice.on;
+        float value = s.value(shown);
+        auto place = [&](float v){ return r.x + glm::clamp((v - s.low) / (s.high - s.low), 0.0f, 1.0f) * r.w; };
+        // Filled from the end that does nothing, or from the middle
+        float at = place(value), from = place(s.low < 0 && s.high > 0 ? 0.0f : s.low);
+        panel.text(s.name, LABEL_X, r.y + 19, 0.15f);
+        panel.framed(r, 1, PANEL_EDGE, black);
+        panel.rect({ glm::max(glm::min(at, from), r.x + 1), r.y + 1, glm::max(std::fabs(at - from) - 2, 0.0f), r.h - 2 }, works ? CHOSEN : GRAY);
+        if(works && i == GATE){
+            // The mic's level, on the slider's own scale: green gets through
+            panel.rect({ r.x + 1, r.y + r.h - 8, glm::max(place(gate_level) - r.x - 2, 0.0f), 7 }, gate_open ? GREEN : RED);
+        }
+        if(works && i == SQUEEZE){
+            // How much it's turned down, to 20 dB
+            panel.rect({ r.x + 1, r.y + r.h - 8, glm::clamp(squeezed / 20.0f, 0.0f, 1.0f) * (r.w - 2), 7 }, AMBER);
+        }
+        panel.rect({ at - 3, r.y - 3, 6, r.h + 6 }, white);
+        panel.text(value_text(i, value), 942, r.y + 19, SCALE);
+    }
 
     panel.text("Hear yourself", LABEL_X, HEAR.y + 25, SCALE);
     panel.framed(HEAR, 2, PANEL_EDGE, settings.mic_hear ? CHOSEN : DARK);
     centered(settings.mic_hear ? "On" : "Off", HEAR);
     panel.text("Only with headphones:", LABEL_X, 292, 0.12f);
     panel.text("speakers would feed back into the mic", LABEL_X, 308, 0.12f);
+
+    panel.text("Voice effects", LABEL_X, VOICE_ON.y + 24, SCALE);
+    panel.framed(VOICE_ON, 2, PANEL_EDGE, settings.voice.on ? CHOSEN : DARK);
+    centered(settings.voice.on ? "On" : "Off", VOICE_ON);
+    panel.text("Double click a slider to reset it", LABEL_X, 606, 0.12f);
     panel.button(CLOSE, "Close", hover);
     panel.draw();
 }

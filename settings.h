@@ -9,6 +9,8 @@
 #ifndef SETTINGS_H
 #define SETTINGS_H
 
+#include "audio.h"
+
 #include <glm/glm.hpp>
 #include <string>
 
@@ -29,6 +31,7 @@ struct SETTINGS{
     float mic_boost = 0.0f;     // dB, 0 to 30, before the fader
     bool mic_hear = false;      // play it on the speakers too, not only the stream
     std::string mic_input;      // its JACK port, or "" for the first one there is
+    VOICE voice;                // the mic's effects
     // Whether the mic is on isn't kept: the board always starts with it muted
     glm::vec3 label_color = glm::vec3(0.0f);    // the names on the buttons
     glm::vec3 text_color = glm::vec3(1.0f);     // the text on the background

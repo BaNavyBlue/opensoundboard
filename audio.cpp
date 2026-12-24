@@ -4,8 +4,8 @@
     the main thread: no locks, no allocating, no files, no printing.
 
     - Plays go to it through a ring buffer.
-    - A sound's gain and "stopped", the master gain and the limiter's settings are atomics it reads
-      once a block.
+    - A sound's gain and "stopped", the master gain, and the limiter's and the mic's
+      settings are atomics it reads once a block.
     - It leaves the levels for the meter in atomics.
     - A freed sound is only marked stopped.  The main thread deletes it later,
       once a whole block has been mixed since, when nothing can be using it.
@@ -13,6 +13,7 @@
 
 #include "audio.h"
 #include "limiter.h"
+#include "voice.h"
 
 #include <SDL2/SDL.h>
 #include <jack/jack.h>
@@ -54,7 +55,12 @@ std::atomic<unsigned> ring_out{0};  // only the audio thread changes this
 std::atomic<unsigned> blocks{0};    // blocks mixed so far
 std::atomic<float> master{1.0f};
 std::atomic<bool> mic_live{false}, mic_hear{false};
-std::atomic<float> mic_gain{1.0f};
+std::atomic<float> mic_boost{1.0f}, mic_level{1.0f};
+std::atomic<bool> voice_on{false};
+std::atomic<float> voice_low_cut{80.0f}, voice_gate{VOICE_GATE_OFF}, voice_bass{0.0f}, voice_mid{0.0f},
+                   voice_treble{0.0f}, voice_squeeze{0.0f};
+std::atomic<float> gate_peak{0.0f}, squeeze_most{0.0f};     // since the main thread last took them
+std::atomic<bool> gate_open{false};
 std::atomic<float> mic_peak{0.0f};
 std::atomic<bool> limit{true};
 std::atomic<float> limit_ceiling{0.891f};
@@ -72,14 +78,16 @@ const int MAX_VOICES = 64;
 Voice voices[MAX_VOICES];
 int voice_count = 0;
 float master_now = 1.0f;            // where the last block's master gain ended
-float mic_now = 0.0f, hear_now = 0.0f;  // the same for the mic, and for hearing it
+float boost_now = 1.0f, mic_now = 0.0f, hear_now = 0.0f;  // the same for the mic, and for hearing it
 std::unique_ptr<LIMITER> limiter, stream_limiter;   // made before the thread starts, once the rate is known
+std::unique_ptr<VOICE_EFFECTS> effects;             // so is this
 
-void make_limiter()
+void make_effects()
 {
     if(!limiter){
         limiter.reset(new LIMITER(rate));
         stream_limiter.reset(new LIMITER(rate));
+        effects.reset(new VOICE_EFFECTS(rate));
     }
 }
 
@@ -138,22 +146,39 @@ void mix(float *left, float *right, int step, std::size_t frames,
     // The mic goes in the middle, sliding to a new gain like the sounds do.
     // From here on the stream has its own copy of everything.
     if(stream_left != NULL){
-        float level = mic_gain.load();
+        VOICE voice;
+        voice.on = voice_on.load();
+        voice.low_cut = voice_low_cut.load();
+        voice.gate = voice_gate.load();
+        voice.bass = voice_bass.load();
+        voice.mid = voice_mid.load();
+        voice.treble = voice_treble.load();
+        voice.squeeze = voice_squeeze.load();
+        effects->set(voice);
+        float boost_target = mic_boost.load(), boost_slope = (boost_target - boost_now) / frames;
+        float level = mic_level.load();
         float mic_target = mic_live.load() ? level : 0.0f, hear_target = mic_hear.load() ? 1.0f : 0.0f;
         float mic_slope = (mic_target - mic_now) / frames, hear_slope = (hear_target - hear_now) / frames;
         float high = 0.0f;
         for(std::size_t i = 0; i < frames; i++){
-            float voice = mic[i] * (mic_now + mic_slope * (i + 1));
+            float clean = effects->process(mic[i] * (boost_now + boost_slope * (i + 1)));
+            float voice = clean * (mic_now + mic_slope * (i + 1));
             float heard = voice * (hear_now + hear_slope * (i + 1));
-            high = std::max(high, std::fabs(mic[i]));
+            high = std::max(high, std::fabs(clean));
             stream_left[i] = left[i * step] + voice;
             stream_right[i] = right[i * step] + voice;
             left[i * step] += heard;
             right[i * step] += heard;
         }
+        boost_now = boost_target;
         mic_now = mic_target;
         hear_now = hear_target;
         raise_peak(mic_peak, high * level);
+        float into_gate, squeezed;
+        effects->take(into_gate, squeezed);
+        raise_peak(gate_peak, into_gate);
+        raise_peak(squeeze_most, squeezed);
+        gate_open.store(effects->gate_open());
     }
 
     float master_target = master.load();
@@ -254,7 +279,7 @@ bool start_jack(std::string &message, const Connections *before = NULL)
         return false;
     }
     rate = jack_rate;
-    make_limiter();
+    make_effects();
     jack_gone = false;
     jack_set_process_callback(jack, jack_process, NULL);
     jack_on_shutdown(jack, jack_shutdown, NULL);
@@ -327,7 +352,7 @@ void SDLCALL sdl_callback(void *, Uint8 *stream, int bytes)
 bool start_sdl(std::string &message)
 {
     SDL_SetHint(SDL_HINT_AUDIO_DEVICE_APP_NAME, "Open Sound Board");
-    make_limiter();
+    make_effects();
     SDL_AudioSpec want, have;
     SDL_zero(want);
     want.freq = rate;
@@ -631,11 +656,30 @@ std::string audio_mic_open(const std::string &input)
     return audio_mic_use(name) ? name : "";
 }
 
-void audio_set_mic(bool live, float gain, bool hear)
+void audio_set_mic(bool live, float boost, float level, bool hear)
 {
     mic_live = live;
-    mic_gain = gain;
+    mic_boost = boost;
+    mic_level = level;
     mic_hear = hear;
+}
+
+void audio_set_voice(const VOICE &voice)
+{
+    voice_on = voice.on;
+    voice_low_cut = voice.low_cut;
+    voice_gate = voice.gate;
+    voice_bass = voice.bass;
+    voice_mid = voice.mid;
+    voice_treble = voice.treble;
+    voice_squeeze = voice.squeeze;
+}
+
+void audio_take_voice(float &level, bool &open, float &squeezed)
+{
+    level = gate_peak.exchange(0.0f);
+    open = gate_open.load();
+    squeezed = squeeze_most.exchange(0.0f);
 }
 
 float audio_take_mic_peak()

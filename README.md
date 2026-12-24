@@ -59,6 +59,15 @@ JACK Input Client.  out_left and out_right, which go to your speakers, only have
 Hear yourself is on.  Use headphones for that: speakers feed back into the mic.  The master fader
 and the limiter work on both, and the big meter shows the stream.
 
+Voice effects, in the Mic... box, clean the mic up.  They're off until you turn them on, and then
+start with settings for talking:
+
+- Low cut takes out rumble and thumps below that frequency.
+- Noise gate silences the mic while you aren't talking.  Its slider shows the mic's level: set it
+  just above what the room makes when you're quiet, so the bar is red until you talk, then green.
+- Bass, Mid and Treble change the tone.
+- Compress evens out quiet and loud words.  The bar on it shows how much it's turning you down.
+
 Master fader and meter:
 
 The strip right of the buttons sets how loud the whole board is.  Drag the fader or roll the mouse wheel

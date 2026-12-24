@@ -943,7 +943,9 @@ int main(){
             }
         }
         mic_was_live = master_strip.mic_live();
-        audio_set_mic(mic_was_live, master_strip.mic_gain() * powf(10.0f, settings.mic_boost / 20.0f), settings.mic_hear);
+        audio_set_mic(mic_was_live, powf(10.0f, settings.mic_boost / 20.0f), master_strip.mic_gain(), settings.mic_hear);
+        audio_set_voice(settings.voice);
+        mic_box.update();
 
         master_strip.update();
         // Off while a window is open: it's in front of the buttons
