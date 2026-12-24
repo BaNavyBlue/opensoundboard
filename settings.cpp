@@ -30,7 +30,8 @@ static auto all(const SETTINGS &s)
     return std::tie(s.latency, s.glow, s.glow_size, s.glow_lag, s.meter_fall,
                     s.reopen_layout, s.show_info, s.master, s.background,
                     s.background_light, s.limiter, s.ceiling,
-                    s.label_color, s.text_color, s.last_layout);
+                    s.label_color, s.text_color, s.mic_level, s.mic_boost, s.mic_hear, s.mic_input,
+                    s.last_layout);
 }
 
 bool operator==(const SETTINGS &a, const SETTINGS &b)
@@ -101,6 +102,12 @@ SETTINGS load_settings()
     read(doc, "background_light", settings.background_light, 0.0f, 1.0f);
     read(doc, "limiter", settings.limiter);
     read(doc, "ceiling", settings.ceiling, -12.0f, 0.0f);
+    read(doc, "mic_level", settings.mic_level, -60.0f, 6.0f);
+    read(doc, "mic_boost", settings.mic_boost, 0.0f, 30.0f);
+    read(doc, "mic_hear", settings.mic_hear);
+    if(doc.contains("mic_input") && doc["mic_input"].is_string()){
+        settings.mic_input = doc["mic_input"].get<std::string>();
+    }
     read(doc, "label_color", settings.label_color);
     read(doc, "text_color", settings.text_color);
     if(doc.contains("last_layout") && doc["last_layout"].is_string()){
@@ -125,6 +132,10 @@ bool save_settings(const SETTINGS &settings)
     doc["background_light"] = tidy(settings.background_light);
     doc["limiter"] = settings.limiter;
     doc["ceiling"] = tidy(settings.ceiling);
+    doc["mic_level"] = tidy(settings.mic_level);
+    doc["mic_boost"] = tidy(settings.mic_boost);
+    doc["mic_hear"] = settings.mic_hear;
+    doc["mic_input"] = settings.mic_input;
     doc["label_color"] = color_text(settings.label_color);
     doc["text_color"] = color_text(settings.text_color);
     doc["last_layout"] = settings.last_layout;

@@ -1,14 +1,17 @@
 /*
-    The master strip, right of the buttons: a fader for the whole board, and
-    a level meter for the left and right outputs.
+    The two faders right of the buttons: the master, for everything the board
+    plays, with a level meter for left and right, and the mic, with its own
+    meter and a button that turns it on and off.
 
-    The fader and the meter share one scale in dB.  0 dB on the fader leaves
-    the sound as it is; 0 dB on the meter is full scale.  The meter shows
-    peaks, measured after the fader and the limiter: it jumps up at once and falls slowly,
-    with one segment that stays lit at the highest one for a moment.  The lamps above
-    it light when the output goes over 0 dB, and stay lit until clicked.
-    The lamp under it lights while the limiter (limiter.h) turns the sound
-    down, with how many dB beside its name.
+    The faders and the meters share one scale in dB.  0 dB on a fader leaves
+    the sound as it is; 0 dB on a meter is full scale.  A meter shows
+    peaks, the master's measured after the fader and the limiter, and the
+    mic's after its fader but before its button, to set its level by while
+    it's muted.  It jumps up at once and falls slowly, with one segment that
+    stays lit at the highest one for a moment.  The lamps above it light when
+    the output goes over 0 dB, and stay lit until clicked.
+    The lamp under the master's lights while the limiter (limiter.h) turns the
+    sound down, and its name changes to how many dB.
 */
 
 #ifndef MASTER_STRIP_H
@@ -25,14 +28,26 @@ class MASTER_STRIP{
         bool handleEvent(SDL_Event *e, int &x, int &y);
         // Move the meter.  Call it once a frame.
         void update();
-        // The fader, in dB; the bottom of the scale is silent
-        float value() const { return fader; }
-        void set_fader(float db);
+        // The faders, in dB; the bottom of the scale is silent
+        float value() const { return faders[MASTER]; }
+        void set_fader(float db) { set(MASTER, db); }
+        float mic_value() const { return faders[MIC]; }
+        void set_mic_fader(float db) { set(MIC, db); }
+        // What mic_value() multiplies the mic by
+        float mic_gain() const;
+        // Whether the mic is on
+        bool mic_live() const { return live; }
+        void mute_mic();
+        bool has_mic = false;       // is there one to turn on
+        // Was MIC clicked since the last call?  The caller opens the mic's box.
+        bool mic_box_wanted();
         float fall_speed = 24.0f;   // the meter's, in dB a second
         bool limiter_on = true;
         void set_text_color(glm::vec3 color) { panel.text_color = color; }
         void draw(const MOUSE_LIGHT &light);
     private:
+        enum { MASTER = 0, MIC = 1, FADERS = 2 };
+        void set(int which, float db);
         struct Meter {
             float level;        // dB
             float hold;         // dB: the segment lit at the highest recent peak
@@ -40,10 +55,12 @@ class MASTER_STRIP{
             bool clipped;
         };
         PANEL panel;
-        Meter meters[2];        // left, right
+        Meter meters[3];        // left, right, mic
         float limiting = 0.0f;  // dB the limiter turns it down by, falling like the meter
-        float fader = 0.0f;     // dB; the bottom of the scale is silent
-        bool dragging = false;
+        float faders[FADERS] = { 0.0f, 0.0f };  // dB
+        int dragging = -1;      // the fader being dragged
+        bool live = false;
+        bool box_wanted = false;
         float grab = 0.0f;      // from the mouse to the middle of the knob
         Uint32 last_update = 0;
 };

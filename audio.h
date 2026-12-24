@@ -4,7 +4,10 @@
 
     It plays through JACK when a JACK server (or PipeWire's stand-in for one)
     is running, as a client called "OpenSoundBoard" with the outputs out_left
-    and out_right, connected to the speakers to begin with.  Otherwise, or if
+    and out_right, connected to the speakers to begin with.  With JACK there
+    is also a microphone, mic_in, and the outputs stream_left and
+    stream_right, which are for OBS: they have the mic in them, and out_left
+    and out_right don't unless it's asked for.  Otherwise, or if
     the server goes away, it plays through SDL to the default output.
 
     Call everything here from the main thread.  Nothing here makes the audio
@@ -15,6 +18,7 @@
 #define AUDIO_H
 
 #include <string>
+#include <vector>
 
 struct Sound;
 
@@ -45,13 +49,28 @@ float sound_seconds(const Sound *sound);
 // The master fader, over everything the board plays: 1 leaves it as it is,
 // 0 is silent.  It can go above 1.
 void audio_set_master(float gain);
+// The mic.  It starts out muted and not connected to anything, so nothing
+// listens until it's used.
+bool audio_has_mic();           // only with JACK
+std::vector<std::string> audio_mic_inputs();
+// Connect the mic to this input, or if it isn't there (or is "") to the
+// first one, unless it's connected already.  Returns the input it's
+// connected to, or "" if there is none.
+std::string audio_mic_open(const std::string &input);
+// Change the input it's connected to.
+bool audio_mic_use(const std::string &input);
+// gain is what it's multiplied by; hear plays it on the speakers too.
+void audio_set_mic(bool live, float gain, bool hear);
+// Its highest level since the last call, with its gain, even while muted.
+float audio_take_mic_peak();
+
 // The limiter, after the master fader: when it's on, nothing goes over
 // ceiling, where 1 is full scale.
 void audio_set_limiter(bool on, float ceiling);
 // The most it turned the sound down since the last call, as a gain: 1 is not at all.
 float audio_take_limiting();
 // The highest level each side reached since the last call, after the
-// limiter: 1 is full scale, and anything above it clips at the speakers.
+// limiter, with the mic in it if there's one: 1 is full scale, and anything above it clips at the speakers.
 void audio_take_peaks(float &left, float &right);
 
 #endif // AUDIO_H

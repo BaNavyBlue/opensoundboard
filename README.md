@@ -44,12 +44,24 @@ Sound output:
 
 If a JACK server is running when the board starts (on PipeWire, install pipewire-jack), the board
 is a JACK client called OpenSoundBoard.  Its outputs, out_left and out_right, start out connected
-to the speakers and can be connected to anything else too: OBS's JACK Input Client, plugin hosts
+to the speakers and can be connected to anything else too: plugin hosts
 and so on.  With no JACK server it plays to the default output.
+
+Microphone:
+
+With JACK, the strip on the far right is for a mic.  It's muted when the board starts, and isn't
+connected until you use it.  The button at the bottom turns it on and off, and Mic... at the top
+picks the input, boosts a quiet one and lets you hear yourself.  Its meter works while it's muted,
+so you can set the level first.
+
+The mic goes to the outputs stream_left and stream_right, with the sounds: connect those to OBS's
+JACK Input Client.  out_left and out_right, which go to your speakers, only have the sounds unless
+Hear yourself is on.  Use headphones for that: speakers feed back into the mic.  The master fader
+and the limiter work on both, and the big meter shows the stream.
 
 Master fader and meter:
 
-The strip on the right sets how loud the whole board is.  Drag the fader or roll the mouse wheel
+The strip right of the buttons sets how loud the whole board is.  Drag the fader or roll the mouse wheel
 over the strip; double click it to go back to 0 dB, which leaves the sounds as they are.  The
 bottom is silent.  The meter shows the peaks after the fader and the limiter.  The red lamps above it light
 when the sound went over 0 dB, which distorts: click them to put them out.

@@ -139,10 +139,14 @@ bool SETTINGS_BOX::handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings)
         }
         if(e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT){
             if(over == 1){
-                // Not these two: they're where things were left, not choices made here
+                // Not these: they're where things were left, or chosen elsewhere
                 SETTINGS defaults;
                 defaults.master = settings.master;
                 defaults.last_layout = settings.last_layout;
+                defaults.mic_level = settings.mic_level;
+                defaults.mic_boost = settings.mic_boost;
+                defaults.mic_hear = settings.mic_hear;
+                defaults.mic_input = settings.mic_input;
                 settings = defaults;
             }
             close = over == 2;

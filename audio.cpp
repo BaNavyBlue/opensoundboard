@@ -53,6 +53,9 @@ std::atomic<unsigned> ring_in{0};   // only the main thread changes this
 std::atomic<unsigned> ring_out{0};  // only the audio thread changes this
 std::atomic<unsigned> blocks{0};    // blocks mixed so far
 std::atomic<float> master{1.0f};
+std::atomic<bool> mic_live{false}, mic_hear{false};
+std::atomic<float> mic_gain{1.0f};
+std::atomic<float> mic_peak{0.0f};
 std::atomic<bool> limit{true};
 std::atomic<float> limit_ceiling{0.891f};
 std::atomic<float> limit_most{0.0f};    // the most the limiter cut since the main thread last took it
@@ -69,12 +72,14 @@ const int MAX_VOICES = 64;
 Voice voices[MAX_VOICES];
 int voice_count = 0;
 float master_now = 1.0f;            // where the last block's master gain ended
-std::unique_ptr<LIMITER> limiter;   // made before the thread starts, once the rate is known
+float mic_now = 0.0f, hear_now = 0.0f;  // the same for the mic, and for hearing it
+std::unique_ptr<LIMITER> limiter, stream_limiter;   // made before the thread starts, once the rate is known
 
 void make_limiter()
 {
     if(!limiter){
         limiter.reset(new LIMITER(rate));
+        stream_limiter.reset(new LIMITER(rate));
     }
 }
 
@@ -88,7 +93,9 @@ void raise_peak(std::atomic<float> &peak, float level)
 
 // Add one block of everything playing to left and right, which are step
 // floats apart: 1 for JACK's separate buffers, 2 for SDL's interleaved one.
-void mix(float *left, float *right, int step, std::size_t frames)
+// With JACK there's also the mic, and the stream's outputs.
+void mix(float *left, float *right, int step, std::size_t frames,
+         const float *mic = NULL, float *stream_left = NULL, float *stream_right = NULL)
 {
     for(std::size_t i = 0; i < frames; i++){
         left[i * step] = right[i * step] = 0.0f;
@@ -128,14 +135,48 @@ void mix(float *left, float *right, int step, std::size_t frames)
         }
     }
 
+    // The mic goes in the middle, sliding to a new gain like the sounds do.
+    // From here on the stream has its own copy of everything.
+    if(stream_left != NULL){
+        float level = mic_gain.load();
+        float mic_target = mic_live.load() ? level : 0.0f, hear_target = mic_hear.load() ? 1.0f : 0.0f;
+        float mic_slope = (mic_target - mic_now) / frames, hear_slope = (hear_target - hear_now) / frames;
+        float high = 0.0f;
+        for(std::size_t i = 0; i < frames; i++){
+            float voice = mic[i] * (mic_now + mic_slope * (i + 1));
+            float heard = voice * (hear_now + hear_slope * (i + 1));
+            high = std::max(high, std::fabs(mic[i]));
+            stream_left[i] = left[i * step] + voice;
+            stream_right[i] = right[i * step] + voice;
+            left[i * step] += heard;
+            right[i * step] += heard;
+        }
+        mic_now = mic_target;
+        hear_now = hear_target;
+        raise_peak(mic_peak, high * level);
+    }
+
     float master_target = master.load();
     float master_slope = (master_target - master_now) / frames;
     for(std::size_t i = 0; i < frames; i++){
         float gain = master_now + master_slope * (i + 1);
         left[i * step] *= gain;
         right[i * step] *= gain;
+        if(stream_left != NULL){
+            stream_left[i] *= gain;
+            stream_right[i] *= gain;
+        }
     }
-    raise_peak(limit_most, limiter->process(left, right, step, frames, limit.load(), limit_ceiling.load()));
+    bool limiting = limit.load();
+    float ceiling = limit_ceiling.load();
+    raise_peak(limit_most, limiter->process(left, right, step, frames, limiting, ceiling));
+    if(stream_left != NULL){
+        raise_peak(limit_most, stream_limiter->process(stream_left, stream_right, 1, frames, limiting, ceiling));
+        // The meter shows the stream: it has everything in it
+        left = stream_left;
+        right = stream_right;
+        step = 1;
+    }
 
     float high_left = 0.0f, high_right = 0.0f;
     for(std::size_t i = 0; i < frames; i++){
@@ -152,14 +193,18 @@ void mix(float *left, float *right, int step, std::size_t frames)
 
 jack_client_t *jack = NULL;
 jack_port_t *jack_left = NULL, *jack_right = NULL;
+jack_port_t *jack_mic = NULL, *jack_stream_left = NULL, *jack_stream_right = NULL;
 std::atomic<bool> jack_gone{false};
 
 int jack_process(jack_nframes_t frames, void *)
 {
     float *left = (float*)jack_port_get_buffer(jack_left, frames);
     float *right = (float*)jack_port_get_buffer(jack_right, frames);
-    if(left != NULL && right != NULL && frames > 0){
-        mix(left, right, 1, frames);
+    const float *mic = (const float*)jack_port_get_buffer(jack_mic, frames);
+    float *stream_left = (float*)jack_port_get_buffer(jack_stream_left, frames);
+    float *stream_right = (float*)jack_port_get_buffer(jack_stream_right, frames);
+    if(left != NULL && right != NULL && mic != NULL && stream_left != NULL && stream_right != NULL && frames > 0){
+        mix(left, right, 1, frames, mic, stream_left, stream_right);
     }
     return 0;
 }
@@ -171,9 +216,9 @@ void jack_shutdown(void *)
 
 void quiet(const char *) {}
 
-// The ports each output is connected to
+// What each port is connected to
 struct Connections {
-    std::vector<std::string> left, right;
+    std::vector<std::string> left, right, mic, stream_left, stream_right;
 };
 
 std::vector<std::string> connected_to(jack_port_t *port)
@@ -215,7 +260,11 @@ bool start_jack(std::string &message, const Connections *before = NULL)
     jack_on_shutdown(jack, jack_shutdown, NULL);
     jack_left = jack_port_register(jack, "out_left", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput | JackPortIsTerminal, 0);
     jack_right = jack_port_register(jack, "out_right", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput | JackPortIsTerminal, 0);
-    if(jack_left == NULL || jack_right == NULL || jack_activate(jack) != 0){
+    jack_mic = jack_port_register(jack, "mic_in", JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput | JackPortIsTerminal, 0);
+    jack_stream_left = jack_port_register(jack, "stream_left", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput | JackPortIsTerminal, 0);
+    jack_stream_right = jack_port_register(jack, "stream_right", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput | JackPortIsTerminal, 0);
+    if(jack_left == NULL || jack_right == NULL || jack_mic == NULL || jack_stream_left == NULL || jack_stream_right == NULL ||
+       jack_activate(jack) != 0){
         printf("JACK is running, but the board can't join it\n");
         jack_client_close(jack);
         jack = NULL;
@@ -230,6 +279,15 @@ bool start_jack(std::string &message, const Connections *before = NULL)
         }
         for(const std::string &port : before->right){
             jack_connect(jack, jack_port_name(jack_right), port.c_str());
+        }
+        for(const std::string &port : before->mic){
+            jack_connect(jack, port.c_str(), jack_port_name(jack_mic));
+        }
+        for(const std::string &port : before->stream_left){
+            jack_connect(jack, jack_port_name(jack_stream_left), port.c_str());
+        }
+        for(const std::string &port : before->stream_right){
+            jack_connect(jack, jack_port_name(jack_stream_right), port.c_str());
         }
         connected = true;
     } else {
@@ -342,7 +400,8 @@ bool audio_set_latency(int frames, std::string &message)
     request_latency();
     bool ok;
     if(jack != NULL && !jack_gone){
-        Connections before = { connected_to(jack_left), connected_to(jack_right) };
+        Connections before = { connected_to(jack_left), connected_to(jack_right), connected_to(jack_mic),
+                               connected_to(jack_stream_left), connected_to(jack_stream_right) };
         jack_client_close(jack);
         jack = NULL;
         ok = start_jack(message, &before) || start_sdl(message);
@@ -519,6 +578,69 @@ float sound_seconds(const Sound *sound)
 void audio_set_master(float gain)
 {
     master = gain;
+}
+
+bool audio_has_mic()
+{
+    return jack != NULL && !jack_gone;
+}
+
+std::vector<std::string> audio_mic_inputs()
+{
+    std::vector<std::string> names;
+    if(!audio_has_mic()){
+        return names;
+    }
+    const char **ports = jack_get_ports(jack, NULL, JACK_DEFAULT_AUDIO_TYPE, JackPortIsPhysical | JackPortIsOutput);
+    for(const char **p = ports; p != NULL && *p != NULL; p++){
+        // Not what the speakers are playing: that would feed back
+        if(strstr(*p, ":monitor") == NULL){
+            names.push_back(*p);
+        }
+    }
+    if(ports != NULL){
+        jack_free(ports);
+    }
+    return names;
+}
+
+bool audio_mic_use(const std::string &input)
+{
+    if(!audio_has_mic()){
+        return false;
+    }
+    jack_port_disconnect(jack, jack_mic);
+    return jack_connect(jack, input.c_str(), jack_port_name(jack_mic)) == 0;
+}
+
+std::string audio_mic_open(const std::string &input)
+{
+    if(!audio_has_mic()){
+        return "";
+    }
+    std::vector<std::string> now = connected_to(jack_mic);
+    if(!now.empty()){
+        return now[0];
+    }
+    std::vector<std::string> inputs = audio_mic_inputs();
+    if(inputs.empty()){
+        return "";
+    }
+    bool there = std::find(inputs.begin(), inputs.end(), input) != inputs.end();
+    const std::string &name = there ? input : inputs[0];
+    return audio_mic_use(name) ? name : "";
+}
+
+void audio_set_mic(bool live, float gain, bool hear)
+{
+    mic_live = live;
+    mic_gain = gain;
+    mic_hear = hear;
+}
+
+float audio_take_mic_peak()
+{
+    return mic_peak.exchange(0.0f);
 }
 
 void audio_set_limiter(bool on, float ceiling)

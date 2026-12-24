@@ -9,12 +9,16 @@ extern bool gRenderQuad;
 namespace {
 
 const Rect STRIP = { 1040,   8, 228, 664 };     // the mouse wheel works anywhere in it; not drawn
-const Rect TRACK = { 1083,  96,   6, 510 };     // the fader's slot
-const Rect GRIP  = { 1056,  72,  60, 558 };     // where a click takes hold of the fader
-const float KNOB_W = 50, KNOB_H = 44;
-const float METER_X[2] = { 1180, 1216 };
-const float METER_W = 28;
-const Rect LAMPS = { 1174,  60,  76,  26 };     // where a click puts the lamps out
+const float MIC_X = 1171;                       // where the mic's part of it starts
+const Rect TRACK = { 1061,  96,   6, 510 };     // the master fader's slot
+const float FADER_X[2] = { 1064, 1200 };        // the middles of the slots
+const float GRIP_W = 48;                        // where a click takes hold of a fader
+const float KNOB_W = 42, KNOB_H = 44;
+const float METER_X[3] = { 1123, 1145, 1238 };
+const float METER_W = 17;
+const Rect LAMPS = { 1118,  60, 150,  26 };     // where a click puts the lamps out
+const Rect MIC_TITLE = { 1178,  12,  88,  34 };
+const Rect MIC_BUTTON = { 1178, 638,  88,  32 };
 
 // The meter's segments, counted from the bottom.  30 puts an edge at 0 dB.
 const int SEGMENTS = 30;
@@ -133,27 +137,55 @@ MASTER_STRIP::MASTER_STRIP(Shader *win_shader, Shader *text, std::map<char, Char
     set_fader(0.0f);
 }
 
-void MASTER_STRIP::set_fader(float db)
+static float db_to_gain(float db)
 {
-    fader = glm::clamp(db, BOTTOM_DB, TOP_DB);
-    audio_set_master(fader <= BOTTOM_DB ? 0.0f : std::pow(10.0f, fader / 20.0f));
+    return db <= BOTTOM_DB ? 0.0f : std::pow(10.0f, db / 20.0f);
+}
+
+// The caller passes the mic's on to the mixer, with its other settings
+void MASTER_STRIP::set(int which, float db)
+{
+    faders[which] = glm::clamp(db, BOTTOM_DB, TOP_DB);
+    if(which == MASTER){
+        audio_set_master(db_to_gain(faders[MASTER]));
+    }
     gRenderQuad = true;
+}
+
+float MASTER_STRIP::mic_gain() const
+{
+    return db_to_gain(faders[MIC]);
+}
+
+void MASTER_STRIP::mute_mic()
+{
+    if(live){
+        live = false;
+        gRenderQuad = true;
+    }
+}
+
+bool MASTER_STRIP::mic_box_wanted()
+{
+    bool wanted = box_wanted;
+    box_wanted = false;
+    return wanted;
 }
 
 bool MASTER_STRIP::handleEvent(SDL_Event *e, int &x, int &y)
 {
-    if(e->type == SDL_MOUSEMOTION && dragging){
+    if(e->type == SDL_MOUSEMOTION && dragging >= 0){
         getLogicalMouseState(&x, &y);
-        set_fader(place_to_db(1.0f - (y + grab - TRACK.y) / TRACK.h));
+        set(dragging, place_to_db(1.0f - (y + grab - TRACK.y) / TRACK.h));
         return true;
     }
-    if(e->type == SDL_MOUSEBUTTONUP && e->button.button == SDL_BUTTON_LEFT && dragging){
-        dragging = false;
+    if(e->type == SDL_MOUSEBUTTONUP && e->button.button == SDL_BUTTON_LEFT && dragging >= 0){
+        dragging = -1;
         return true;
     }
     if(e->type == SDL_MOUSEBUTTONDOWN){
         getLogicalMouseState(&x, &y);
-        if(dragging){
+        if(dragging >= 0){
             return true;        // another button: ignore it
         }
         if(!PANEL::inside(STRIP, x, y)){
@@ -163,20 +195,36 @@ bool MASTER_STRIP::handleEvent(SDL_Event *e, int &x, int &y)
             return true;
         }
         if(PANEL::inside(LAMPS, x, y)){
-            meters[0].clipped = meters[1].clipped = false;
+            for(Meter &meter : meters){
+                meter.clipped = false;
+            }
             gRenderQuad = true;
-        } else if(PANEL::inside(GRIP, x, y)){
+            return true;
+        }
+        if(PANEL::inside(MIC_TITLE, x, y)){
+            box_wanted = true;
+            return true;
+        }
+        if(PANEL::inside(MIC_BUTTON, x, y)){
+            live = has_mic && !live;
+            gRenderQuad = true;
+            return true;
+        }
+        for(int i = 0; i < FADERS; i++){
+            if(!PANEL::inside({ FADER_X[i] - GRIP_W / 2, TRACK.y - 24, GRIP_W, TRACK.h + 40 }, x, y)){
+                continue;
+            }
             if(e->button.clicks == 2){
-                set_fader(0.0f);
+                set(i, 0.0f);
                 return true;
             }
             // Take the knob where it is; anywhere else, bring it to the mouse
-            grab = db_to_y(fader) - y;
+            grab = db_to_y(faders[i]) - y;
             if(std::fabs(grab) > KNOB_H / 2){
                 grab = 0.0f;
-                set_fader(place_to_db(1.0f - (y - TRACK.y) / TRACK.h));
+                set(i, place_to_db(1.0f - (y - TRACK.y) / TRACK.h));
             }
-            dragging = true;
+            dragging = i;
         }
         return true;
     }
@@ -185,9 +233,10 @@ bool MASTER_STRIP::handleEvent(SDL_Event *e, int &x, int &y)
         if(!PANEL::inside(STRIP, x, y)){
             return false;
         }
-        if(!dragging && e->wheel.y != 0){
+        if(dragging < 0 && e->wheel.y != 0){
             // To the next whole dB
-            set_fader(std::round(fader) + (e->wheel.y > 0 ? 1.0f : -1.0f));
+            int which = x >= MIC_X ? MIC : MASTER;
+            set(which, std::round(faders[which]) + (e->wheel.y > 0 ? 1.0f : -1.0f));
         }
         return true;
     }
@@ -206,9 +255,10 @@ void MASTER_STRIP::update()
     }
     limiting = glm::max(limited, limiting - fall);
 
-    float peaks[2];
+    float peaks[3];
     audio_take_peaks(peaks[0], peaks[1]);
-    for(int i = 0; i < 2; i++){
+    peaks[2] = audio_take_mic_peak();
+    for(int i = 0; i < 3; i++){
         Meter &meter = meters[i];
         float db = gain_to_db(peaks[i]);
         // Redraw while it moves, and once more when it reaches the bottom
@@ -230,25 +280,31 @@ void MASTER_STRIP::update()
 
 void MASTER_STRIP::draw(const MOUSE_LIGHT &light)
 {
-    const float middle = TRACK.x + TRACK.w / 2;
     auto centered = [&](const std::string &s, float at, float y, float scale){
         panel.text(s, at - panel.width(s) * scale / 2, y, scale);
     };
-    centered("Master", STRIP.x + STRIP.w / 2, 36, 0.2f);
+    centered("Master", (STRIP.x + MIC_X) / 2, 36, 0.2f);
+    panel.framed(MIC_TITLE, 2, gray(0.6f), gray(0.12f, 0.85f));
+    centered("Mic...", MIC_TITLE.x + MIC_TITLE.w / 2, 36, 0.18f);
+    panel.rect({ MIC_X, 16, 1, STRIP.h - 16 }, gray(0.0f, 0.6f));
+    panel.rect({ MIC_X + 1, 16, 1, STRIP.h - 16 }, gray(1.0f, 0.15f));
 
     // The scale, between the fader and the meter
     for(int db : { 6, 0, -6, -12, -18, -24, -30, -40, -60 }){
         float y = db_to_y(db);
         glm::vec4 color = gray(db == 0 ? 1.0f : 0.4f);
-        panel.rect({ middle - 22, y - 1, 44, 2 }, color);
-        panel.rect({ METER_X[0] - 14, y - 1, 7, 2 }, color);
-        centered(db > 0 ? "+" + std::to_string(db) : std::to_string(db), 1141, y + 5, 0.12f);
+        for(float middle : FADER_X){
+            panel.rect({ middle - 18, y - 1, 36, 2 }, color);
+        }
+        panel.rect({ METER_X[0] - 9, y - 1, 5, 2 }, color);
+        panel.rect({ METER_X[2] - 9, y - 1, 5, 2 }, color);
+        centered(db > 0 ? "+" + std::to_string(db) : std::to_string(db), 1099, y + 4, 0.11f);
     }
 
-    // The meter
+    // The meters
     const glm::vec3 green(0.15f, 0.9f, 0.25f), yellow(1.0f, 0.78f, 0.1f), red(1.0f, 0.15f, 0.1f);
     const float pitch = TRACK.h / SEGMENTS;
-    for(int i = 0; i < 2; i++){
+    for(int i = 0; i < 3; i++){
         const Meter &meter = meters[i];
         float x = METER_X[i];
         draw_well(panel, { x - 3, LAMPS.y + 4, METER_W + 6, 18 });
@@ -263,7 +319,9 @@ void MASTER_STRIP::draw(const MOUSE_LIGHT &light)
             draw_segment(panel, { x, TRACK.y + TRACK.h - (k + 1) * pitch + SEGMENT_GAP / 2, METER_W, pitch - SEGMENT_GAP },
                          k >= FIRST_RED ? red : k >= FIRST_YELLOW ? yellow : green, lit);
         }
-        centered(i == 0 ? "L" : "R", x + METER_W / 2, 634, 0.14f);
+        if(i < 2){
+            centered(i == 0 ? "L" : "R", x + METER_W / 2, 632, 0.13f);
+        }
     }
 
     // The limiter's lamp: fully lit at 3 dB
@@ -274,19 +332,28 @@ void MASTER_STRIP::draw(const MOUSE_LIGHT &light)
                  working ? glm::min(0.35f + limiting / 4.6f, 1.0f) : 0.0f);
     char limit_text[24] = "";
     if(working){
-        snprintf(limit_text, sizeof(limit_text), "Limiter -%.1f", limiting);
+        snprintf(limit_text, sizeof(limit_text), "-%.1f dB", limiting);
     }
-    centered(working ? limit_text : limiter_on ? "Limiter" : "Limiter off", METER_X[0] + meters_w / 2, 669, 0.12f);
+    centered(working ? limit_text : limiter_on ? "Limiter" : "Limiter off", METER_X[0] + meters_w / 2, 669, 0.11f);
 
-    // The fader
-    draw_well(panel, { TRACK.x, TRACK.y - 6, TRACK.w, TRACK.h + 12 });
-    draw_cap(panel, middle, db_to_y(fader), dragging, light);
-
-    char text[16] = "Off";
-    if(fader > BOTTOM_DB){
-        bool zero = std::fabs(fader) < 0.05f;
-        snprintf(text, sizeof(text), zero ? "0.0 dB" : "%+.1f dB", fader);
+    // The faders
+    for(int i = 0; i < FADERS; i++){
+        draw_well(panel, { FADER_X[i] - TRACK.w / 2, TRACK.y - 6, TRACK.w, TRACK.h + 12 });
+        draw_cap(panel, FADER_X[i], db_to_y(faders[i]), dragging == i, light);
+        char text[16] = "Off";
+        if(faders[i] > BOTTOM_DB){
+            bool zero = std::fabs(faders[i]) < 0.05f;
+            snprintf(text, sizeof(text), zero ? "0.0 dB" : "%+.1f dB", faders[i]);
+        }
+        centered(text, FADER_X[i], 632, 0.13f);
     }
-    centered(text, middle, 660, 0.15f);
+
+    // The mic's button: red while it's on
+    if(live){
+        panel.rect({ MIC_BUTTON.x - 4, MIC_BUTTON.y - 4, MIC_BUTTON.w + 8, MIC_BUTTON.h + 8 }, glm::vec4(red, 0.35f));
+    }
+    panel.framed(MIC_BUTTON, 2, live ? glm::vec4(1.0f, 0.6f, 0.55f, 1.0f) : gray(0.6f),
+                 live ? glm::vec4(0.75f, 0.05f, 0.03f, 1.0f) : gray(0.12f, 0.85f));
+    centered(live ? "ON" : has_mic ? "Muted" : "No JACK", MIC_BUTTON.x + MIC_BUTTON.w / 2, MIC_BUTTON.y + 22, 0.15f);
     panel.draw();
 }

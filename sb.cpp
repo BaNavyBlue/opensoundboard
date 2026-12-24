@@ -18,6 +18,7 @@
 #include "audio.h"
 #include "master_strip.h"
 #include "settings_box.h"
+#include "mic_box.h"
 #include "background.h"
 #include "viewport.h"
 //#include "shaderx.h"
@@ -511,6 +512,11 @@ int main(){
     };
     apply_settings();
     master_strip.set_fader(settings.master);
+    master_strip.set_mic_fader(settings.mic_level);
+
+    // MIC over the mic's fader
+    MIC_BOX mic_box(&window_shader, &shader, &Characters);
+    bool mic_was_live = false;
 
     // The picture behind the board
     BACKGROUND background(&background_shader);
@@ -727,9 +733,38 @@ int main(){
                 continue;
             }
 
-            //The master fader, unless a button's window is open: that can be on top of it
+            //The faders, unless a button's window is open: that can be on top of them
             if( !button_window && master_strip.handleEvent( &e, x, y ) )
             {
+                if( master_strip.mic_box_wanted() )
+                {
+                    if( mic_box.is_open() )
+                    {
+                        mic_box.close();
+                    }
+                    else if( !audio_has_mic() )
+                    {
+                        show_status( "The mic only works with JACK", false );
+                    }
+                    else
+                    {
+                        //Connected now, so its meter shows it
+                        std::string input = audio_mic_open( settings.mic_input );
+                        mic_box.open( audio_mic_inputs(), input );
+                    }
+                }
+                continue;
+            }
+
+            //The mic's box takes the rest
+            if( mic_box.is_open() )
+            {
+                std::string input = settings.mic_input;
+                mic_box.handleEvent( &e, x, y, settings );
+                if( settings.mic_input != input && !audio_mic_use( settings.mic_input ) )
+                {
+                    show_status( "Can't use " + settings.mic_input, false );
+                }
                 continue;
             }
 
@@ -890,6 +925,26 @@ int main(){
             show_status(audio_message, audio_ok);
         }
 
+        // The mic.  It's connected the first time it's turned on
+        master_strip.has_mic = audio_has_mic();
+        if(!master_strip.has_mic){
+            master_strip.mute_mic();
+            if(mic_box.is_open()){
+                mic_box.close();
+            }
+        }
+        if(master_strip.mic_live() && !mic_was_live){
+            std::string input = audio_mic_open(settings.mic_input);
+            if(input.empty()){
+                master_strip.mute_mic();
+                show_status("There's no microphone to turn on", false);
+            } else {
+                show_status("The mic is on: " + input, true);
+            }
+        }
+        mic_was_live = master_strip.mic_live();
+        audio_set_mic(mic_was_live, master_strip.mic_gain() * powf(10.0f, settings.mic_boost / 20.0f), settings.mic_hear);
+
         master_strip.update();
         // Off while a window is open: it's in front of the buttons
         if(settings_box.is_open()){
@@ -898,11 +953,12 @@ int main(){
             mouse_light.update(175 + (int)(110 * cosf(turn)), 240 + (int)(80 * sinf(turn)), true);
         } else {
             mouse_light.update(x, y, mouse_here && !esc_button && !button_window &&
-                                     !name_box.is_open() && !color_box.is_open());
+                                     !name_box.is_open() && !color_box.is_open() && !mic_box.is_open());
         }
 
         // Save the settings once they've stopped changing for a second
         settings.master = master_strip.value();
+        settings.mic_level = master_strip.mic_value();
         if(!(settings == last_settings)){
             last_settings = settings;
             settings_changed = SDL_GetTicks();
@@ -953,6 +1009,9 @@ int main(){
             }
             if(settings_box.is_open()){
                 settings_box.draw(settings);
+            }
+            if(mic_box.is_open()){
+                mic_box.draw(settings);
             }
             //test.draw_window();
             ourShader.use();
