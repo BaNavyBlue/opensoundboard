@@ -13,6 +13,8 @@ It needs a compiler with C++20 (g++ 11 or later), for Cycfi Q (https://github.co
 library the limiter is made with.  The parts of Q v1.5.5 it uses are in include/q and include/infra,
 under the MIT license.
 
+The lettering is Liberation Sans, in fonts/, under the SIL Open Font License.
+
 Besides needing OpenGL, you will need SDL2, JACK, libsndfile and libsamplerate.
 you will also need the freetype2 library, and nlohmann/json for saving layouts.
 Saving and loading layouts opens a file dialog with zenity, so have that installed too
