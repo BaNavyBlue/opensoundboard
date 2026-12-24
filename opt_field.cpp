@@ -25,6 +25,7 @@ void OPT_FIELD::init_field()
     float bx_lwr = y_off*(FIELD_ID + 1) - 0.02f;
     //printf("%s: ID: %d bx_upr: %f bx_lwr: %f\n", label.c_str(), FIELD_ID, bx_upr, bx_lwr);
     float fill = -0.46f + 0.92f * level;            // right end of a slider's filled part
+    float from = TYPE == PITCH ? 0.0f : -0.46f;     // where that starts: pitch fills from the middle
     float knob = glm::clamp(fill, -0.455f, 0.455f); // middle of its handle
     float field_body[168] = {
         -0.46f,  0.97f - bx_lwr, z,  0.1f + MOE, 0.1f + MOE, 0.1f + MOE, transparency, // Main Window Body
@@ -42,12 +43,12 @@ void OPT_FIELD::init_field()
         -0.46f, 0.97f - y_off * (FIELD_ID + 1),  z,  1.0f, 1.0f, 1.0f, 1.0f,
 
         // The rest is only drawn on a slider (see draw_field)
-        -0.46f, 0.97f - bx_lwr, z,  0.0f, 0.25f + MOE, 0.4f + MOE, 1.0f, // Filled part
+         from,  0.97f - bx_lwr, z,  0.0f, 0.25f + MOE, 0.4f + MOE, 1.0f, // Filled part
          fill,  0.97f - bx_lwr, z,  0.0f, 0.25f + MOE, 0.4f + MOE, 1.0f,
          fill,  0.97f - bx_upr, z,  0.0f, 0.25f + MOE, 0.4f + MOE, 1.0f,
          fill,  0.97f - bx_upr, z,  0.0f, 0.25f + MOE, 0.4f + MOE, 1.0f,
-        -0.46f, 0.97f - bx_upr, z,  0.0f, 0.25f + MOE, 0.4f + MOE, 1.0f,
-        -0.46f, 0.97f - bx_lwr, z,  0.0f, 0.25f + MOE, 0.4f + MOE, 1.0f,
+         from,  0.97f - bx_upr, z,  0.0f, 0.25f + MOE, 0.4f + MOE, 1.0f,
+         from,  0.97f - bx_lwr, z,  0.0f, 0.25f + MOE, 0.4f + MOE, 1.0f,
 
         knob - 0.005f, 0.97f - bx_lwr, z,  1.0f, 1.0f, 1.0f, 1.0f, // Handle
         knob + 0.005f, 0.97f - bx_lwr, z,  1.0f, 1.0f, 1.0f, 1.0f,
@@ -104,11 +105,27 @@ void OPT_FIELD::draw_field()
     shader->setMat4("model", model);
     shader->setMat4("projection", projection);
     glBindVertexArray(this->VAO);
-    glDrawArrays(GL_TRIANGLES, 0, TYPE == VOLUME ? 24 : 12);
+    glDrawArrays(GL_TRIANGLES, 0, slider() ? 24 : 12);
+}
+
+void OPT_FIELD::set_semitones(int semitones)
+{
+    set_level((semitones + 12) / 24.0f);
+}
+
+int OPT_FIELD::semitones() const
+{
+    return (int)std::lround(level * 24.0f) - 12;
 }
 
 void OPT_FIELD::set_level(float value)
 {
+    if(TYPE == PITCH){
+        level = std::round(glm::clamp(value, 0.0f, 1.0f) * 24.0f) / 24.0f;
+        int pitch = semitones();
+        label = std::string("Pitch ") + (pitch > 0 ? "+" : "") + std::to_string(pitch);
+        return;
+    }
     int percent = (int)(glm::clamp(value, 0.0f, 1.0f) * 100.0f + 0.5f);
     level = percent / 100.0f;
     label = "Volume " + std::to_string(percent) + "%";
@@ -403,7 +420,12 @@ void OPT_FIELD::handleEvent( SDL_Event* e, int &x, int &y )
                     } else if(TYPE == NEW || TYPE == SAVE || TYPE == LOAD || TYPE == SETTINGS_ROW ||
                               TYPE == LABEL || TYPE == SAMPLE || TYPE == COLOR || TYPE == REMOVE){
                         menu_request = TYPE;
-                    } else if(TYPE == VOLUME){
+                    } else if(TYPE == PITCH && e->button.clicks == 2){
+                        // Back to how it was recorded
+                        set_semitones(0);
+                        init_field();
+                        gRenderQuad = true;
+                    } else if(slider()){
                         dragging = true;
                         slide(x);
                     }

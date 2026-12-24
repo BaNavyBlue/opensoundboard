@@ -4,7 +4,7 @@
     the main thread: no locks, no allocating, no files, no printing.
 
     - Plays go to it through a ring buffer.
-    - A sound's gain and "stopped", the master gain, and the limiter's and the mic's
+    - A sound's gain, speed and "stopped", the master gain, and the limiter's and the mic's
       settings are atomics it reads once a block.
     - It leaves the levels for the meter in atomics.
     - A freed sound is only marked stopped.  The main thread deletes it later,
@@ -32,7 +32,7 @@
 struct Sound {
     std::vector<float> samples;     // left, right, left, right... at the mixer's rate
     std::size_t frames = 0;
-    std::atomic<float> gain{1.0f};
+    std::atomic<float> gain{1.0f}, speed{1.0f};
     std::atomic<bool> stopped{false};
 };
 
@@ -71,8 +71,8 @@ std::atomic<float> peak_left{0.0f}, peak_right{0.0f};   // since the main thread
 
 struct Voice {
     Sound *sound;
-    std::size_t at;                 // the next frame to play
-    float gain;                     // where the last block's gain ended
+    double at;                      // the next frame to play; between two if its speed isn't 1
+    float gain, speed;              // where the last block's ended
 };
 const int MAX_VOICES = 64;
 Voice voices[MAX_VOICES];
@@ -82,9 +82,49 @@ float boost_now = 1.0f, mic_now = 0.0f, hear_now = 0.0f;  // the same for the mi
 std::unique_ptr<LIMITER> limiter, stream_limiter;   // made before the thread starts, once the rate is known
 std::unique_ptr<VOICE_EFFECTS> effects;             // so is this
 
+// Reads a sound between its frames, to play it at other speeds.  It weighs the
+// frames around the place with a windowed sinc.  Above speed 1 that gets wider,
+// which takes out what would end up over the highest pitch there is, and come
+// back down as false notes.
+const int SINC_REACH = 8;           // frames each way, at speed 1
+const int SINC_STEPS = 512;         // table entries for each of them
+float sinc_table[SINC_REACH * SINC_STEPS + 2];
+
+void make_sinc()
+{
+    const double pi = 3.14159265358979323846;
+    for(int i = 0; i <= SINC_REACH * SINC_STEPS; i++){
+        double x = (double)i / SINC_STEPS, along = x / SINC_REACH;
+        // Blackman's window
+        double window = 0.42 + 0.5 * std::cos(pi * along) + 0.08 * std::cos(2 * pi * along);
+        sinc_table[i] = i == 0 ? 1.0 : std::sin(pi * x) / (pi * x) * window;
+    }
+    sinc_table[SINC_REACH * SINC_STEPS + 1] = 0.0f;
+}
+
+void read_between(const Sound &sound, double at, float speed, float &left, float &right)
+{
+    float narrow = 1.0f / std::max(speed, 1.0f);
+    double reach = SINC_REACH / narrow;
+    long first = std::max((long)std::ceil(at - reach), 0L);
+    long last = std::min((long)std::floor(at + reach), (long)sound.frames - 1);
+    const float *from = sound.samples.data();
+    left = right = 0.0f;
+    for(long i = first; i <= last; i++){
+        float place = std::min((float)std::fabs(at - i) * narrow, (float)SINC_REACH) * SINC_STEPS;
+        int entry = (int)place;
+        float weight = sinc_table[entry] + (sinc_table[entry + 1] - sinc_table[entry]) * (place - entry);
+        left += from[i * 2] * weight;
+        right += from[i * 2 + 1] * weight;
+    }
+    left *= narrow;
+    right *= narrow;
+}
+
 void make_effects()
 {
     if(!limiter){
+        make_sinc();
         limiter.reset(new LIMITER(rate));
         stream_limiter.reset(new LIMITER(rate));
         effects.reset(new VOICE_EFFECTS(rate));
@@ -114,7 +154,7 @@ void mix(float *left, float *right, int step, std::size_t frames,
     for(; out != in; out++){
         Sound *sound = ring[out % RING_SIZE];
         if(voice_count < MAX_VOICES && !sound->stopped.load()){
-            voices[voice_count++] = { sound, 0, sound->gain.load() };
+            voices[voice_count++] = { sound, 0.0, sound->gain.load(), sound->speed.load() };
         }
     }
     ring_out.store(out);
@@ -127,15 +167,32 @@ void mix(float *left, float *right, int step, std::size_t frames,
         bool stopped = sound.stopped.load();
         float target = stopped ? 0.0f : sound.gain.load();
         float slope = (target - voice.gain) / frames;
-        std::size_t count = std::min(frames, sound.frames - voice.at);
-        const float *from = sound.samples.data() + voice.at * 2;
-        for(std::size_t i = 0; i < count; i++){
-            float gain = voice.gain + slope * (i + 1);
-            left[i * step] += from[i * 2] * gain;
-            right[i * step] += from[i * 2 + 1] * gain;
+        float speed_target = sound.speed.load();
+        std::size_t whole = (std::size_t)voice.at;
+        if(speed_target == 1.0f && voice.speed == 1.0f && voice.at == whole){
+            // As it is
+            std::size_t count = std::min(frames, sound.frames - whole);
+            const float *from = sound.samples.data() + whole * 2;
+            for(std::size_t i = 0; i < count; i++){
+                float gain = voice.gain + slope * (i + 1);
+                left[i * step] += from[i * 2] * gain;
+                right[i * step] += from[i * 2 + 1] * gain;
+            }
+            voice.at += count;
+        } else {
+            float speed_slope = (speed_target - voice.speed) / frames;
+            for(std::size_t i = 0; i < frames && voice.at < sound.frames; i++){
+                float gain = voice.gain + slope * (i + 1);
+                float speed = voice.speed + speed_slope * (i + 1);
+                float l, r;
+                read_between(sound, voice.at, speed, l, r);
+                left[i * step] += l * gain;
+                right[i * step] += r * gain;
+                voice.at += speed;
+            }
+            voice.speed = speed_target;
         }
         voice.gain = target;
-        voice.at += count;
         if(stopped || voice.at >= sound.frames){
             voice = voices[--voice_count];
         } else {
@@ -593,6 +650,11 @@ void sound_play(Sound *sound)
 void sound_set_gain(Sound *sound, float gain)
 {
     sound->gain = gain;
+}
+
+void sound_set_speed(Sound *sound, float speed)
+{
+    sound->speed = std::clamp(speed, 0.5f, 2.0f);
 }
 
 float sound_seconds(const Sound *sound)

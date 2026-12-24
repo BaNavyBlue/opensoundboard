@@ -32,6 +32,8 @@ class OPT_WINDOW{
         void set_field_values();
         // The Volume row of a button's window (NULL on the Esc menu)
         OPT_FIELD *volume_field();
+        // and its Pitch row
+        OPT_FIELD *pitch_field();
         void calc_bound_box();
         // Unlight any field the mouse was over, for when the window closes.
         void clear_hover();

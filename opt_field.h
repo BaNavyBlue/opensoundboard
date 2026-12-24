@@ -26,10 +26,15 @@ class OPT_FIELD{
         glm::mat4 model;
         glm::mat4 projection;
         float MOE = 0.0f; // Mouse over Event To change back ground "brightness"
-        // A VOLUME row is a slider: how far along it is, 0 to 1 in steps of 0.01
+        // VOLUME and PITCH rows are sliders: how far along it is, 0 to 1.  Volume
+        // has steps of 0.01, and pitch one for each semitone.
         float level = 0.0f;
         bool dragging = false;
         void set_level(float value);   // also updates the label; redraw with init_field()
+        bool slider() const { return TYPE == VOLUME || TYPE == PITCH; }
+        // A PITCH row's level in semitones, -12 to 12
+        void set_semitones(int semitones);
+        int semitones() const;
         glm::vec3 color_text;
         //glm::mat4 view = glm::mat4(1.0f);
         // GL objects, made on first use (0 = not made yet) and reused after that

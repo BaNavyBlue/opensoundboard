@@ -329,6 +329,7 @@ bool BUTTON::set_sample(const std::string &path)
     }
     sampleDuration = sound_seconds(sample);
     set_volume(volume);     // a new sound starts at full volume
+    set_pitch(pitch);       // and at its own pitch
     return true;
 }
 
@@ -337,6 +338,26 @@ void BUTTON::set_volume(float value)
     volume = glm::clamp(value, 0.0f, 1.0f);
     if(sample != NULL){
         sound_set_gain(sample, volume);
+    }
+}
+
+void BUTTON::set_pitch(int semitones)
+{
+    pitch = glm::clamp(semitones, -12, 12);
+    if(sample == NULL){
+        return;
+    }
+    float speed = std::pow(2.0f, pitch / 12.0f);
+    float duration = sound_seconds(sample) / speed;
+    sound_set_speed(sample, speed);
+    // What's left of one that's playing takes longer or shorter too
+    if(counterLock != NULL){
+        SDL_LockMutex(counterLock);
+    }
+    timeRemain *= duration / sampleDuration;
+    sampleDuration = duration;
+    if(counterLock != NULL){
+        SDL_UnlockMutex(counterLock);
     }
 }
 
@@ -536,6 +557,8 @@ void BUTTON::handleEvent( SDL_Event* e, int &x, int &y)
                     Button_Window->fields[0].label = label;
                     Button_Window->volume_field()->set_level(volume);
                     Button_Window->volume_field()->dragging = false;
+                    Button_Window->pitch_field()->set_semitones(pitch);
+                    Button_Window->pitch_field()->dragging = false;
                     Button_Window->set_field_values();
                     button_window = true;
                     gRenderQuad = true;

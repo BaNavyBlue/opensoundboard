@@ -793,8 +793,15 @@ int main(){
             //Handle button option window
             if(button_window){
                 OPT_FIELD *volume = button_vec[button_win_ID].Button_Window->volume_field();
+                OPT_FIELD *pitch = button_vec[button_win_ID].Button_Window->pitch_field();
+                //Dragging the pitch slider: the same as volume
+                if( pitch->dragging )
+                {
+                    pitch->handleEvent( &e, x, y );
+                    button_vec[button_win_ID].set_pitch( pitch->semitones() );
+                }
                 //Dragging the volume slider: the window stays open wherever the mouse goes
-                if( volume->dragging )
+                else if( volume->dragging )
                 {
                     volume->handleEvent( &e, x, y );
                     button_vec[button_win_ID].set_volume( volume->level );
@@ -827,6 +834,10 @@ int main(){
                     }
                     if(volume->dragging){
                         button_vec[button_win_ID].set_volume(volume->level);
+                    }
+                    // Not only while it's dragged: a double click resets it
+                    if(pitch->semitones() != button_vec[button_win_ID].pitch){
+                        button_vec[button_win_ID].set_pitch(pitch->semitones());
                     }
                     // Name, Color, Remove or Sample Select: close the window, and note the button now,
                     // before another event can change button_win_ID

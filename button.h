@@ -71,7 +71,8 @@ class BUTTON{
         bool prev_visit = false;
         int ID;
         float volume = 1.0f;    // 0 silent to 1 full; change it with set_volume()
-        float sampleDuration = 0.0f;
+        int pitch = 0;          // semitones, -12 to 12; change it with set_pitch()
+        float sampleDuration = 0.0f;    // at that pitch
         float timeRemain = 0.0f;
         SDL_mutex *counterLock = NULL;
 
@@ -96,6 +97,9 @@ class BUTTON{
         // How loud this button's sound is, 0 to 1; one that's playing changes
         // right away.  The button keeps it when it gets another sound.
         void set_volume(float value);
+        // Play it higher and faster, or lower and slower, like a tape.  Works
+        // like set_volume.
+        void set_pitch(int semitones);
         // Take the sound off this button, stopping it if it's playing.
         void clear_sample();
 

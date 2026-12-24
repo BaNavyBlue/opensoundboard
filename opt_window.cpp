@@ -259,6 +259,10 @@ void OPT_WINDOW::init_fields()
                     field.TYPE = VOLUME;
                     field.set_level(1.0f);
                     break;
+                case 5:
+                    field.TYPE = PITCH;
+                    field.set_semitones(0);
+                    break;
                 default:
                    field.label = "Field" + std::to_string(i); 
                    field.TYPE = NONE;
@@ -285,6 +289,16 @@ OPT_FIELD *OPT_WINDOW::volume_field()
 {
     for(OPT_FIELD &field : fields){
         if(field.TYPE == VOLUME){
+            return &field;
+        }
+    }
+    return NULL;
+}
+
+OPT_FIELD *OPT_WINDOW::pitch_field()
+{
+    for(OPT_FIELD &field : fields){
+        if(field.TYPE == PITCH){
             return &field;
         }
     }
