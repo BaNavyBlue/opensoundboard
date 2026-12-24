@@ -1,5 +1,6 @@
 # Build output (see Makefile OBJ_NAME)
 /button
+/build/
 
 # Saved board layouts
 /layouts/
