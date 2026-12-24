@@ -24,11 +24,6 @@
 #include "viewport.h"
 //#include "shaderx.h"
 
-// camera * UNUSED *
-glm::vec3 cameraPos   = glm::vec3(0.0f, 0.0f,  0.0f);
-glm::vec3 cameraFront = glm::vec3(0.0f, 0.0f, -1.0f);
-glm::vec3 cameraUp    = glm::vec3(0.0f, 0.0f,  0.0f);
-unsigned int texture1, texture2;
 
 const int VH_SPACING = 14;
 const int HORZ_OFFSET = 152;
@@ -47,36 +42,10 @@ bool initGL();
 //Input handler
 void handleKeys( unsigned char key, int x, int y );
 
-//Per frame update
-void update();
-
-//Renders quad to the screen
-void render();
-
 //Frees media and shuts down SDL
 void close();
 
 void RenderText(Shader *shader, std::string text, float x, float y, float scale, glm::vec3 color);
-void render_text(Shader &shader, const char *text, float x, float y, float sx, float sy);
-void setUpFont(const char *file);
-void renderFontmetrics();
-
-unsigned int atlas_tex = 0;
-int atlas_width = 0;
-int atlas_height = 0;
-
-struct character_info {
-    float ax; // advance.x
-    float ay; // advance.y
-
-    float bw; // bitmap.width;
-    float bh; // bitmap.rows;
-
-    float bl; // bitmap_left;
-    float bt; // bitmap_top;
-
-    float tx; // x offset of glyph in texture coordinates
-} c[128];
 
 //The Window We be doing the doo
 SDL_Window* gWindow = NULL;
@@ -84,7 +53,7 @@ SDL_Window* gWindow = NULL;
 //OpenGL context
 SDL_GLContext gContext;
 
-unsigned int VBO, VAO, VBO1, VAO1;
+unsigned int VBO, VAO;
 
 //Render Flag
 extern bool gRenderQuad = true;
@@ -262,46 +231,6 @@ int main(){
 
         position.x += 6*(horz_off_model + 2 * h_spacing);
     }
-    // This is just a test of what will be button window
-    OPT_WINDOW test(&window_shader, &fieldTextShader, &Characters, BUTTON_WIN);
-    test.projection = glm::perspective(glm::radians(70.0f), (float)SCREEN_WIDTH / (float)SCREEN_HEIGHT, DEPTH_NEAR, DEPTH_FAR);
-    test.model = glm::mat4(1.0f);
-    for(int i = 0; i < 4; i++){
-        printf("%f %f %f %f\n", test.model[i][0], test.model[i][1], test.model[i][2], test.model[i][3]);
-    }
-    printf("\n");
-
-    test.model = glm::translate(test.model, glm::vec3(-0.8f, 0.125f, -1.0f));
-    for(int i = 0; i < 4; i++){
-        printf("%f %f %f %f\n", test.model[i][0], test.model[i][1], test.model[i][2], test.model[i][3]);
-    }
-    printf("\n");
-
-    test.model = glm::scale(test.model, glm::vec3(SCALE_OPT_WIN));
-    for(int i = 0; i < 4; i++){
-        printf("%f %f %f %f\n", test.model[i][0], test.model[i][1], test.model[i][2], test.model[i][3]);
-    }
-    printf("\n");
-
-    for(int i = 0; i < 4; i++){
-        printf("%f %f %f %f\n", test.projection[i][0], test.projection[i][1], test.projection[i][2], test.projection[i][3]);
-    }
-    printf("\n");
-    
-    // need a bester way to do this wanted to try pointers but it wouldn't work glm::ret_pointer issue
-    test.init_fields();
-    test.TL_Corner = test.projection * test.model * test.TL_Corner; 
-    test.BR_Corner = test.projection * test.model * test.BR_Corner;
-    test.S_COORD_TL.x = (test.TL_Corner.x + 1.0f) * (SCREEN_WIDTH / 2.0f);
-    test.S_COORD_TL.y = (-test.TL_Corner.y + 1.0f) * (SCREEN_HEIGHT / 2.0f);
-    test.S_COORD_BR.x = (test.BR_Corner.x + 1.0f) * (SCREEN_WIDTH / 2.0f);
-    test.S_COORD_BR.y = (-test.BR_Corner.y + 1.0f) * (SCREEN_HEIGHT / 2.0f);
-    printf("TEST TL_w.x: %f TL_w.y: %f\n", test.TL_Corner.x, test.TL_Corner.y);
-    printf("TEST BR_w.x: %f BR_w.y: %f\n", test.BR_Corner.x, test.BR_Corner.y);
-    printf("TEST TL.x: %d TL.y: %d\n", test.S_COORD_TL.x, test.S_COORD_TL.y);
-    printf("TEST BR.x: %d BR.y: %d\n", test.S_COORD_BR.x, test.S_COORD_BR.y);
-    
-
     // This will probably stay as the escape button window;
     OPT_WINDOW esc_window(&window_shader, &fieldTextShader, &Characters, ESC_WIN);
 
@@ -327,7 +256,6 @@ int main(){
     printf("TL.x: %d TL.y: %d\n", esc_window.S_COORD_TL.x, esc_window.S_COORD_TL.y);
     printf("BR.x: %d BR.y: %d\n", esc_window.S_COORD_BR.x, esc_window.S_COORD_BR.y);
     
-    glm::vec4 coordCheck = glm::vec4(-0.5f, 1.0f, 1.0f, 1.0f);
 
     const Uint32 started = SDL_GetTicks();  // for the timer in the corner
     Uint32 last_redraw = started;
@@ -375,11 +303,8 @@ int main(){
     for(int i = 0; i < 3; i++){
         printf("model proj x: %f y: %f z: %f w: %f\n", model[i][0], model[i][1], model[i][2], model[i][3] );
     }
-    glm::mat4 trans = glm::mat4(1.0f);
 
 
-    // The transform declaration
-    unsigned int transformLoc = glGetUniformLocation(ourShader.ID, "transform");
 
     // pass projection matrix to shader (note that in this case it could change every frame)
     glm::mat4 projection = glm::perspective(glm::radians(45.0f), (float)SCREEN_WIDTH / (float)SCREEN_HEIGHT, 0.1f, 100.0f);
@@ -1040,7 +965,6 @@ int main(){
             if(fader_box.is_open()){
                 fader_box.draw();
             }
-            //test.draw_window();
             ourShader.use();
 
             char mouse_info[256];
@@ -1060,7 +984,6 @@ int main(){
             gRenderQuad = false;
             last_redraw = SDL_GetTicks();
         }
-        //render();
 
         //Update screen
         SDL_GL_SwapWindow( gWindow );
@@ -1185,20 +1108,6 @@ void handleKeys( unsigned char key, int x, int y )
     }
 }
 
-void update()
-{
-	//No per frame update needed
-}
-
-void render()
-{
-	//Clear color buffer
-	//glClear( GL_COLOR_BUFFER_BIT );
-	
-	//Render quad
-	
-}
-
 void close()
 {
 	//Stop the sound before SDL goes
@@ -1210,70 +1119,6 @@ void close()
 	gWindow = NULL;
 	//Quit SDL subsystems
 	SDL_Quit();
-}
-
-void printProgramLog( GLuint program )
-{
-	//Make sure name is shader
-	if( glIsProgram( program ) )
-	{
-		//Program log length
-		int infoLogLength = 0;
-		int maxLength = infoLogLength;
-		
-		//Get info string length
-		glGetProgramiv( program, GL_INFO_LOG_LENGTH, &maxLength );
-		
-		//Allocate string
-		char* infoLog = new char[ maxLength ];
-		
-		//Get info log
-		glGetProgramInfoLog( program, maxLength, &infoLogLength, infoLog );
-		if( infoLogLength > 0 )
-		{
-			//Print Log
-			printf( "%s\n", infoLog );
-		}
-		
-		//Deallocate string
-		delete[] infoLog;
-	}
-	else
-	{
-		printf( "Name %d is not a program\n", program );
-	}
-}
-
-void printShaderLog( GLuint shader )
-{
-	//Make sure name is shader
-	if( glIsShader( shader ) )
-	{
-		//Shader log length
-		int infoLogLength = 0;
-		int maxLength = infoLogLength;
-		
-		//Get info string length
-		glGetShaderiv( shader, GL_INFO_LOG_LENGTH, &maxLength );
-		
-		//Allocate string
-		char* infoLog = new char[ maxLength ];
-		
-		//Get info log
-		glGetShaderInfoLog( shader, maxLength, &infoLogLength, infoLog );
-		if( infoLogLength > 0 )
-		{
-			//Print Log
-			printf( "%s\n", infoLog );
-		}
-
-		//Deallocate string
-		delete[] infoLog;
-	}
-	else
-	{
-		printf( "Name %d is not a shader\n", shader );
-	}
 }
 
 // render line of text
@@ -1337,49 +1182,4 @@ void RenderText(Shader *shader, std::string text, float x, float y, float scale,
     }
     glBindVertexArray(0);
     glBindTexture(GL_TEXTURE_2D, 0);
-}
-
-void render_text(Shader &shader, const char *text, float x, float y, float sx, float sy) {
-    struct point {
-        GLfloat x;
-        GLfloat y;
-        GLfloat s;
-        GLfloat t;
-    } coords[6 * strlen(text)];
-    
-
-
-    
-    int n = 0;
-
-  for(const char *p = text; *p; p++) { 
-    float x2 =  x + c[*p].bl * sx;
-    float y2 = -y - c[*p].bt * sy;
-    float w = c[*p].bw * sx;
-    float h = c[*p].bh * sy;
-
-    /* Advance the cursor to the start of the next character */
-    x += c[*p].ax * sx;
-    y += c[*p].ay * sy;
-
-    /* Skip glyphs that have no pixels */
-    if(!w || !h)
-      continue;
-
-    coords[n++] = (point){x2,     -y2    , c[*p].tx,                                            0};
-    coords[n++] = (point){x2 + w, -y2    , c[*p].tx + c[*p].bw / atlas_width,   0};
-    coords[n++] = (point){x2,     -y2 - h, c[*p].tx,                                          c[*p].bh / atlas_height}; //remember: each glyph occupies a different amount of vertical space
-    coords[n++] = (point){x2 + w, -y2    , c[*p].tx + c[*p].bw / atlas_width,   0};
-    coords[n++] = (point){x2,     -y2 - h, c[*p].tx,                                          c[*p].bh / atlas_height};
-    coords[n++] = (point){x2 + w, -y2 - h, c[*p].tx + c[*p].bw / atlas_width,                 c[*p].bh / atlas_height};
-  }
-    shader.use();
-    glUniform3f(glGetUniformLocation(shader.ID, "textColor"), 1.0f, 1.0f, 1.0f);
-    glActiveTexture(GL_TEXTURE0);
-    glBindVertexArray(VAO);
-  
-  glBindTexture(GL_TEXTURE_2D, texture2);
-  glBindBuffer(GL_ARRAY_BUFFER, VBO);
-  glBufferData(GL_ARRAY_BUFFER, sizeof coords, coords, GL_DYNAMIC_DRAW);
-  glDrawArrays(GL_TRIANGLES, 0, n);
 }

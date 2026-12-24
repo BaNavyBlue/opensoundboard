@@ -25,7 +25,6 @@
 #include <ft2build.h>
 #include FT_FREETYPE_H 
 #include FT_GLYPH_H
-//#include "free_type_funcs.h"
 
 #define TAN_35DEG 0.70020753820969f
 #define SXTN_X_NINE 1.7777777777778f
@@ -42,12 +41,6 @@ struct Character {
     glm::ivec2   Size;       // Size of glyph
     glm::ivec2   Bearing;    // Offset from baseline to left/top of glyph
     unsigned int Advance;    // Offset to advance to next glyph
-};
-
-struct TextTexture {
-    GLuint textureID;
-    int width;
-    int height;
 };
 
 enum WINDOW_TYPE{
