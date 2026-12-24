@@ -104,3 +104,8 @@ Drag the Volume row to set how loud that button is; if its sound is playing you 
 Drag the Pitch row to play it up to an octave higher or lower, in semitones.  It works like a tape:
 higher is also faster, and lower is slower.  Double click the row to go back to 0.
 
+
+License:
+
+OpenSoundBoard is under the MIT license: see LICENSE.  The libraries in include/ and the font in
+fonts/ are other people's, under their own licenses.
