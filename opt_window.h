@@ -15,7 +15,6 @@ class OPT_WINDOW{
         WINDOW_TYPE W_TYPE;
         Shader *shader;
         Shader *text_shader;
-        SDL_mutex *counterLock;
         std::map<char, Character> *Characters;
         glm::mat4 model = glm::mat4(1.0f);
         glm::mat4 projection = glm::mat4(1.0f);

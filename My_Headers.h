@@ -27,8 +27,6 @@
 #include FT_GLYPH_H
 //#include "free_type_funcs.h"
 
-#define TEN_MS 10000u
-#define TEN_MS_F 0.01f
 #define TAN_35DEG 0.70020753820969f
 #define SXTN_X_NINE 1.7777777777778f
 

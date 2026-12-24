@@ -60,9 +60,6 @@ void render_text(Shader &shader, const char *text, float x, float y, float sx, f
 void setUpFont(const char *file);
 void renderFontmetrics();
 
-// Using the SDL thread struct for a simple counter.
-int counting_thread(void* data);
-
 unsigned int atlas_tex = 0;
 int atlas_width = 0;
 int atlas_height = 0;
@@ -217,21 +214,9 @@ int main(){
     printf("horz_off: %f vert_off: %f\n", horz_off_model, vert_off_model);
     printf("h_spacing: %f, v_spacing: %f\n", h_spacing, v_spacing);
     
-    // Get data For Threads initialized;
-    CountThreadData data;
-
-    std::vector<countID> ButtonID;
-    data.ButtonID = &ButtonID;
-    data.counterLock = SDL_CreateMutex();
-    data.quit = &quit;
-    data.text_shader = &shader;
-    
-    
     std::vector<BUTTON> button_vec;
     for(int i = 0; i < 60; i++){
         BUTTON button(&ourShader, &myShader, &Characters);
-        button.counterLock = data.counterLock; // give address of mutex to buttons
-        button.ButtonID = &ButtonID; // vector for counter thread
 
         // One color per column: purple, blue, teal, green, yellow, red
         button.Button_Color = default_button_color(i);
@@ -268,7 +253,6 @@ int main(){
         button.B_Right.y = (-BotR.y + 1.0f)*SCREEN_HEIGHT / 2.0f;
         button.init_button();
         button.Button_Window = new OPT_WINDOW(&window_shader, &fieldTextShader, &Characters, BUTTON_WIN);
-        button.Button_Window->counterLock = data.counterLock;
         button.Button_Window->projection = button.projection;
         button.Button_Window->model = glm::mat4(1.0f);
         button.Button_Window->init_fields();//Field Type should be assigned now
@@ -278,7 +262,6 @@ int main(){
     }
     // This is just a test of what will be button window
     OPT_WINDOW test(&window_shader, &fieldTextShader, &Characters, BUTTON_WIN);
-    test.counterLock = data.counterLock;
     test.projection = glm::perspective(glm::radians(70.0f), (float)SCREEN_WIDTH / (float)SCREEN_HEIGHT, DEPTH_NEAR, DEPTH_FAR);
     test.model = glm::mat4(1.0f);
     for(int i = 0; i < 4; i++){
@@ -321,7 +304,6 @@ int main(){
     OPT_WINDOW esc_window(&window_shader, &fieldTextShader, &Characters, ESC_WIN);
 
     // Basic Rough Configuration for ESC Window
-    esc_window.counterLock = data.counterLock;
     esc_window.projection =  glm::perspective(glm::radians(70.0f), (float)SCREEN_WIDTH / (float)SCREEN_HEIGHT, DEPTH_NEAR, DEPTH_FAR);
     esc_window.model = glm::mat4(1.0f);
     esc_window.model = glm::translate(esc_window.model, glm::vec3(0.0f,0.0f,-1.0f));
@@ -345,8 +327,9 @@ int main(){
     
     glm::vec4 coordCheck = glm::vec4(-0.5f, 1.0f, 1.0f, 1.0f);
 
-    SDL_Thread* threadID = SDL_CreateThread( counting_thread, "MagicThread", (void*)&data );
-    
+    const Uint32 started = SDL_GetTicks();  // for the timer in the corner
+    Uint32 last_redraw = started;
+
     // The board's starting sounds.
     struct StarterSound { const char *path; const char *label; };
     const StarterSound starter[] = {
@@ -1002,11 +985,14 @@ int main(){
             saved_settings = settings;  // even if it failed: don't try every frame
         }
 
-        // deluminate playing button after finished
-        if(data.finished){
-            button_vec[data.clearID].handleEvent(data.finished);
-            data.clearID = 0;
-            data.finished = false;            
+        // Unlight the buttons whose sounds have ended
+        for(BUTTON &button : button_vec){
+            button.update();
+        }
+
+        // At least 20 times a second, for the timer and the message at the bottom
+        if(SDL_TICKS_PASSED(SDL_GetTicks(), last_redraw + 50)){
+            gRenderQuad = true;
         }
 
         //Render quad
@@ -1061,9 +1047,8 @@ int main(){
            
             if(settings.show_info) RenderOutlined(&shader, mouse_info, 25.0f, 25.0f, 0.25f, settings.text_color);
             char time_str[256];
-            SDL_LockMutex(data.counterLock);
-            sprintf(time_str, "Time Elapsed:\n %d:%02d::%02d", data.minutes, data.seconds, data.Hundredths);
-            SDL_UnlockMutex(data.counterLock);
+            Uint32 elapsed = SDL_GetTicks() - started;
+            sprintf(time_str, "Time Elapsed:\n %u:%02u::%02u", elapsed / 60000, elapsed / 1000 % 60, elapsed / 10 % 100);
             if(settings.show_info) RenderOutlined(&shader, time_str, 1080.0f, 14.0f, 0.125f, settings.text_color);
             if(!status_text.empty() && !SDL_TICKS_PASSED(SDL_GetTicks(), status_until)){
                 RenderOutlined(&shader, status_text, 400.0f, 14.0f, 0.15f, status_ok ? settings.text_color : glm::vec3(1.0f, 0.5f, 0.3f));
@@ -1071,6 +1056,7 @@ int main(){
 
 
             gRenderQuad = false;
+            last_redraw = SDL_GetTicks();
         }
         //render();
 
@@ -1083,12 +1069,6 @@ int main(){
     //FT_Done_Face(face);
     //Close a layout dialog left open
     file_dialog_close();
-    //Destroy the mutex
-    SDL_WaitThread(threadID, NULL);
-    //SDL_WaitThread(txtThreadID, NULL);
-    SDL_DestroyMutex( data.counterLock );
-    data.counterLock = NULL;
-
     //Disable text input
     SDL_StopTextInput();
 	}
@@ -1401,43 +1381,3 @@ void render_text(Shader &shader, const char *text, float x, float y, float sx, f
   glBufferData(GL_ARRAY_BUFFER, sizeof coords, coords, GL_DYNAMIC_DRAW);
   glDrawArrays(GL_TRIANGLES, 0, n);
 }
-
-int counting_thread(void* data){
-    CountThreadData* thd_data = (CountThreadData*)data;
-    //unsigned int ticks = 0;
-    while(!*(thd_data->quit)){
-        usleep(TEN_MS); //Sleeps for 1/100th of a second  For counting
-        SDL_LockMutex(thd_data->counterLock);
-            thd_data->Hundredths++;
-            if(thd_data->Hundredths == 100){
-                thd_data->seconds++;
-                thd_data->Hundredths = 0;
-            }
-            if(thd_data->seconds == 60){
-                thd_data->minutes++;
-                thd_data->seconds = 0;
-            }
-            if(thd_data->ButtonID->size()){
-                //for(auto it = thd_data->ButtonID->begin();it != thd_data->ButtonID->end() ; it++)
-                for(std::size_t i = 0; i < thd_data->ButtonID->size(); i++){
-                     auto it = thd_data->ButtonID->begin() + i;
-                     //printf("timeRemain: ;%f\n", *it->timeRemain);
-                     *it->timeRemain -= TEN_MS_F;
-                     if(*it->timeRemain < 0.01f){
-                         *it->timeRemain = 0.0f;
-                         thd_data->clearID = *it->ID;
-                         thd_data->ButtonID->erase(it);
-                         thd_data->finished = true;
-                         //gRenderQuad = true;
-                     }
-                }
-            }
-        SDL_UnlockMutex(thd_data->counterLock);
-        if(thd_data->Hundredths % 5 == 0){
-           gRenderQuad = true;
-        }
-    }
-    std::cout << "Exiting count thread" << std::endl;
-    return 0;
-}
-

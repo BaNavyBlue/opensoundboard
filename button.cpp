@@ -327,7 +327,6 @@ bool BUTTON::set_sample(const std::string &path)
         printf("Can't load sample %s: %s\n", path.c_str(), error.c_str());
         return false;
     }
-    sampleDuration = sound_seconds(sample);
     set_volume(volume);     // a new sound starts at full volume
     set_pitch(pitch);       // and at its own pitch
     return true;
@@ -347,18 +346,7 @@ void BUTTON::set_pitch(int semitones)
     if(sample == NULL){
         return;
     }
-    float speed = std::pow(2.0f, pitch / 12.0f);
-    float duration = sound_seconds(sample) / speed;
-    sound_set_speed(sample, speed);
-    // What's left of one that's playing takes longer or shorter too
-    if(counterLock != NULL){
-        SDL_LockMutex(counterLock);
-    }
-    timeRemain *= duration / sampleDuration;
-    sampleDuration = duration;
-    if(counterLock != NULL){
-        SDL_UnlockMutex(counterLock);
-    }
+    sound_set_speed(sample, std::pow(2.0f, pitch / 12.0f));
 }
 
 // As much of a file or button name as fits across the button's face.
@@ -409,42 +397,21 @@ bool BUTTON::choose_sample(const std::string &path)
 
 void BUTTON::clear_sample()
 {
-    // Take this button off the counting thread's list of playing buttons.
-    if(counterLock != NULL){
-        SDL_LockMutex(counterLock);
-    }
-    if(ButtonID != NULL){
-        for(auto it = ButtonID->begin(); it != ButtonID->end(); ){
-            if(it->ID == &ID){
-                it = ButtonID->erase(it);
-            } else {
-                ++it;
-            }
-        }
-    }
-    timeRemain = 0.0f;
     playing = 0.0f;
-    if(counterLock != NULL){
-        SDL_UnlockMutex(counterLock);
-    }
-
     if(sample != NULL){
         sound_free(sample);   // also stops it if it's playing
         sample = NULL;
     }
     samplePath.clear();
-    sampleDuration = 0.0f;
 }
 
-void BUTTON::handleEvent(bool finished)
+void BUTTON::update()
 {
-    SDL_LockMutex(counterLock);
-    if(timeRemain < 0.01f && playing > 0.0f){
+    if(playing > 0.0f && (sample == NULL || !sound_playing(sample))){
         playing = 0.0f;
         init_button();
         gRenderQuad = true;
     }
-    SDL_UnlockMutex(counterLock);
 }
 
 void BUTTON::handleEvent( SDL_Event* e, int &x, int &y)
@@ -459,14 +426,6 @@ void BUTTON::handleEvent( SDL_Event* e, int &x, int &y)
             init_button(); 
             gRenderQuad = true;
         }
-
-        // SDL_LockMutex(counterLock);
-        // if(timeRemain < 0.01f && playing > 0.0f){
-        //     playing = 0.0f;
-        //     init_button();
-        //     gRenderQuad = true;
-        // }
-        // SDL_UnlockMutex(counterLock);
 
 		//Check if mouse is in button
 		bool inside = true & (!esc_button) & (!button_window);
@@ -522,17 +481,11 @@ void BUTTON::handleEvent( SDL_Event* e, int &x, int &y)
 				case SDL_MOUSEBUTTONDOWN:
 	
                 if(e->button.button == SDL_BUTTON_LEFT){
-                    SDL_LockMutex(counterLock);
-                    if(sample != NULL && timeRemain < 0.01f){
-                        countID myID;
-                        myID.ID = &ID;
-                        myID.timeRemain = &timeRemain;
-                        ButtonID->push_back(myID);
-                        playing = 0.3f;
-                        timeRemain = sampleDuration;
+                    // One that's playing carries on
+                    if(sample != NULL && !sound_playing(sample)){
                         sound_play(sample);
+                        playing = sound_playing(sample) ? 0.3f : 0.0f;
                     }
-                    SDL_UnlockMutex(counterLock);
 
                     press = -0.05f;
                     init_button();

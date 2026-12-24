@@ -34,6 +34,7 @@ struct Sound {
     std::size_t frames = 0;
     std::atomic<float> gain{1.0f}, speed{1.0f};
     std::atomic<bool> stopped{false};
+    std::atomic<bool> playing{false};   // set by the main thread, cleared by the audio thread
 };
 
 namespace {
@@ -155,6 +156,8 @@ void mix(float *left, float *right, int step, std::size_t frames,
         Sound *sound = ring[out % RING_SIZE];
         if(voice_count < MAX_VOICES && !sound->stopped.load()){
             voices[voice_count++] = { sound, 0.0, sound->gain.load(), sound->speed.load() };
+        } else {
+            sound->playing.store(false);
         }
     }
     ring_out.store(out);
@@ -194,6 +197,7 @@ void mix(float *left, float *right, int step, std::size_t frames,
         }
         voice.gain = target;
         if(stopped || voice.at >= sound.frames){
+            voice.sound->playing.store(false);
             voice = voices[--voice_count];
         } else {
             v++;
@@ -637,11 +641,17 @@ void sound_free(Sound *sound)
     freed.push_back({ sound, blocks.load() });
 }
 
+static bool have_output()
+{
+    return (jack != NULL && !jack_gone) || device != 0;
+}
+
 void sound_play(Sound *sound)
 {
     unsigned in = ring_in.load();
-    // Full only if nothing is taking them, because there's no output
-    if(in - ring_out.load() < RING_SIZE){
+    // Full only if the output has stopped taking them
+    if(have_output() && in - ring_out.load() < RING_SIZE){
+        sound->playing = true;
         ring[in % RING_SIZE] = sound;
         ring_in.store(in + 1);
     }
@@ -657,9 +667,9 @@ void sound_set_speed(Sound *sound, float speed)
     sound->speed = std::clamp(speed, 0.5f, 2.0f);
 }
 
-float sound_seconds(const Sound *sound)
+bool sound_playing(const Sound *sound)
 {
-    return (float)sound->frames / rate;
+    return have_output() && sound->playing;
 }
 
 void audio_set_master(float gain)

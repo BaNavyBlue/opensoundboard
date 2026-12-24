@@ -10,30 +10,6 @@ class BUTTON;
 // The widest label that fits across a button's face, in font pixels
 const unsigned int LABEL_WIDTH = 780;
 
-// pass time data to timer thread
-struct countID{
-    int *ID;
-    float *timeRemain;
-};
-
-//For timer thread
-struct CountThreadData{
-    unsigned int Hundredths = 0;
-    unsigned int seconds = 0;
-    unsigned int minutes = 0;
-    bool* quit;
-    bool finished = false;
-    std::vector<countID> *ButtonID;
-    SDL_mutex *counterLock;
-    Shader *text_shader;
-    int clearID = 0;
-};
-
-struct TextInThreadData{
-    bool* quit;
-};
-
-
 //Render Flag
 extern bool gRenderQuad;
 extern bool button_window;
@@ -66,15 +42,11 @@ class BUTTON{
         unsigned int VAO_Body = 0, VBO_Body = 0, VAO_BACK = 0, VBO_BACK = 0, VAOTxt = 0, VBOTxt = 0;
         std::vector<unsigned int> VAOVect;
         std::map<char, Character> *Characters;
-        std::vector<countID> *ButtonID = NULL;
         OPT_WINDOW *Button_Window;
         bool prev_visit = false;
         int ID;
         float volume = 1.0f;    // 0 silent to 1 full; change it with set_volume()
         int pitch = 0;          // semitones, -12 to 12; change it with set_pitch()
-        float sampleDuration = 0.0f;    // at that pitch
-        float timeRemain = 0.0f;
-        SDL_mutex *counterLock = NULL;
 
         // Constructor
         BUTTON();
@@ -83,7 +55,8 @@ class BUTTON{
         void init_button();
         void draw_button(/*glm::mat4 position*/);  
         void handleEvent( SDL_Event* e , int &x, int &y);
-        void handleEvent(bool finished);
+        // Call this every frame: unlights the button when its sound ends
+        void update();
 
         // Put the sound file at path on this button, in place of (and
         // freeing) the one it had.  Returns false if it can't be loaded; the

@@ -332,14 +332,6 @@ void OPT_FIELD::handleEvent( SDL_Event* e, int &x, int &y )
         //    gRenderQuad = true;
         //}
 
-        /*SDL_LockMutex(counterLock);
-        if(timeRemain < 0.01f && playing > 0.0f){
-            playing = 0.0f;
-            init_button();
-            gRenderQuad = true;
-        }
-        SDL_UnlockMutex(counterLock);*/
-
 		//Check if mouse is in button
 		bool inside = true;
 
@@ -403,18 +395,6 @@ void OPT_FIELD::handleEvent( SDL_Event* e, int &x, int &y )
 				case SDL_MOUSEBUTTONDOWN:
 	
                 if(e->button.button == SDL_BUTTON_LEFT){
-                    /*SDL_LockMutex(counterLock);
-                    if(sample != NULL && timeRemain < 0.01f){
-                        countID myID;
-                        myID.ID = &ID;
-                        myID.timeRemain = &timeRemain;
-                        ButtonID->push_back(myID);
-                        playing = 0.3f;
-                        timeRemain = sampleDuration;
-                        init_button();
-                        Mix_PlayChannel( -1, sample, 0 );
-                    }
-                    SDL_UnlockMutex(counterLock);*/
                     if(TYPE == EXIT){
                         quit = true;
                     } else if(TYPE == NEW || TYPE == SAVE || TYPE == LOAD || TYPE == SETTINGS_ROW ||

@@ -53,13 +53,14 @@ Sound *sound_load(const std::string &path, std::string &error);
 // Stop the sound if it's playing, and free it.
 void sound_free(Sound *sound);
 void sound_play(Sound *sound);
+// Whether it's still playing: false once its last frame has been mixed, or
+// if there's no output to play it.
+bool sound_playing(const Sound *sound);
 // 0 silent to 1 full; one that's playing changes right away.
 void sound_set_gain(Sound *sound, float gain);
 // How fast it plays, 0.5 to 2: 2 is an octave up in half the time.  One
 // that's playing changes right away.
 void sound_set_speed(Sound *sound, float speed);
-// How long it is at speed 1
-float sound_seconds(const Sound *sound);
 
 // The master fader, over everything the board plays: 1 leaves it as it is,
 // 0 is silent.  It can go above 1.
