@@ -3,6 +3,9 @@
     plays, with a level meter for left and right, and the mic, with its own
     meter and a button that turns it on and off.
 
+    Clicking the number under a fader asks for one to be typed: the caller
+    opens the box for it.
+
     The faders and the meters share one scale in dB.  0 dB on a fader leaves
     the sound as it is; 0 dB on a meter is full scale.  A meter shows
     peaks, the master's measured after the fader and the limiter, and the
@@ -33,6 +36,15 @@ class MASTER_STRIP{
         void set_fader(float db) { set(MASTER, db); }
         float mic_value() const { return faders[MIC]; }
         void set_mic_fader(float db) { set(MIC, db); }
+        // The fader whose number was clicked since the last call, or -1
+        int typing_wanted();
+        std::string fader_name(int which) const;
+        // Its value the way it's typed: "-6.0", or "Off" at the bottom
+        std::string fader_text(int which) const;
+        // Set it from something typed, like "-6", "+3.5 dB", "-4,5" or "off".
+        // Past an end of the scale it goes to that end.  Returns false, and
+        // leaves it alone, if it isn't a number.
+        bool type_fader(int which, const std::string &typed);
         // What mic_value() multiplies the mic by
         float mic_gain() const;
         // Whether the mic is on
@@ -61,6 +73,7 @@ class MASTER_STRIP{
         int dragging = -1;      // the fader being dragged
         bool live = false;
         bool box_wanted = false;
+        int typing = -1;        // the fader whose number was clicked
         float grab = 0.0f;      // from the mouse to the middle of the knob
         Uint32 last_update = 0;
 };

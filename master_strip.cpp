@@ -2,7 +2,9 @@
 #include "audio.h"
 #include "viewport.h"
 
+#include <cctype>
 #include <cmath>
+#include <cstdlib>
 
 extern bool gRenderQuad;
 
@@ -19,6 +21,12 @@ const float METER_W = 17;
 const Rect LAMPS = { 1118,  60, 150,  26 };     // where a click puts the lamps out
 const Rect MIC_TITLE = { 1178,  12,  88,  34 };
 const Rect MIC_BUTTON = { 1178, 638,  88,  32 };
+
+// The number under a fader, which can be clicked to type one
+Rect readout(int which)
+{
+    return { FADER_X[which] - 29, 619, 58, 17 };
+}
 
 // The meter's segments, counted from the bottom.  30 puts an edge at 0 dB.
 const int SEGMENTS = 30;
@@ -172,6 +180,57 @@ bool MASTER_STRIP::mic_box_wanted()
     return wanted;
 }
 
+int MASTER_STRIP::typing_wanted()
+{
+    int wanted = typing;
+    typing = -1;
+    return wanted;
+}
+
+std::string MASTER_STRIP::fader_name(int which) const
+{
+    return which == MIC ? "Mic" : "Master";
+}
+
+std::string MASTER_STRIP::fader_text(int which) const
+{
+    if(faders[which] <= BOTTOM_DB){
+        return "Off";
+    }
+    char text[16];
+    bool zero = std::fabs(faders[which]) < 0.05f;
+    snprintf(text, sizeof(text), zero ? "0.0" : "%+.1f", faders[which]);
+    return text;
+}
+
+bool MASTER_STRIP::type_fader(int which, const std::string &typed)
+{
+    std::string s;
+    for(char c : typed){
+        if(!std::isspace((unsigned char)c)){
+            s += c == ',' ? '.' : (char)std::tolower((unsigned char)c);
+        }
+    }
+    if(s.size() > 2 && s.compare(s.size() - 2, 2, "db") == 0){
+        s.erase(s.size() - 2);
+    }
+    if(s == "off" || s == "-inf"){
+        set(which, BOTTOM_DB);
+        return true;
+    }
+    // Only plain numbers: strtof also takes "nan" and hexadecimal
+    if(s.empty() || s.find_first_not_of("+-.0123456789") != std::string::npos){
+        return false;
+    }
+    char *end;
+    float db = std::strtof(s.c_str(), &end);
+    if(end == s.c_str() || *end != '\0'){
+        return false;
+    }
+    set(which, db);
+    return true;
+}
+
 bool MASTER_STRIP::handleEvent(SDL_Event *e, int &x, int &y)
 {
     if(e->type == SDL_MOUSEMOTION && dragging >= 0){
@@ -209,6 +268,13 @@ bool MASTER_STRIP::handleEvent(SDL_Event *e, int &x, int &y)
             live = has_mic && !live;
             gRenderQuad = true;
             return true;
+        }
+        // Before the faders, whose clickable part reaches down over it
+        for(int i = 0; i < FADERS; i++){
+            if(PANEL::inside(readout(i), x, y)){
+                typing = i;
+                return true;
+            }
         }
         for(int i = 0; i < FADERS; i++){
             if(!PANEL::inside({ FADER_X[i] - GRIP_W / 2, TRACK.y - 24, GRIP_W, TRACK.h + 40 }, x, y)){
@@ -338,14 +404,10 @@ void MASTER_STRIP::draw(const MOUSE_LIGHT &light)
 
     // The faders
     for(int i = 0; i < FADERS; i++){
+        panel.framed(readout(i), 1, gray(0.45f), gray(0.08f, 0.85f));
         draw_well(panel, { FADER_X[i] - TRACK.w / 2, TRACK.y - 6, TRACK.w, TRACK.h + 12 });
         draw_cap(panel, FADER_X[i], db_to_y(faders[i]), dragging == i, light);
-        char text[16] = "Off";
-        if(faders[i] > BOTTOM_DB){
-            bool zero = std::fabs(faders[i]) < 0.05f;
-            snprintf(text, sizeof(text), zero ? "0.0 dB" : "%+.1f dB", faders[i]);
-        }
-        centered(text, FADER_X[i], 632, 0.13f);
+        centered(fader_text(i) + (faders[i] > BOTTOM_DB ? " dB" : ""), FADER_X[i], 632, 0.115f);
     }
 
     // The mic's button: red while it's on

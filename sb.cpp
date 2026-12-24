@@ -472,6 +472,10 @@ int main(){
     // The master fader and level meter, right of the buttons
     MASTER_STRIP master_strip(&window_shader, &shader, &Characters);
 
+    // The number under a fader, being typed
+    TEXT_BOX fader_box(&window_shader, &shader, &Characters);
+    int typed_fader = 0;
+
     // Color in a button's window
     COLOR_BOX color_box(&window_shader, &shader, &Characters);
     int color_slot = -1;        // the button being colored
@@ -670,6 +674,17 @@ int main(){
                 continue;
             }
 
+            //So does the box for a fader's number
+            if( fader_box.is_open() )
+            {
+                if( fader_box.handleEvent( &e, x, y ) == BOX_CONFIRMED &&
+                    !master_strip.type_fader( typed_fader, fader_box.value() ) )
+                {
+                    show_status( "Type a number of dB, like -6, or off", false );
+                }
+                continue;
+            }
+
             //So does the color box; the button shows the color as it's picked
             if( color_box.is_open() )
             {
@@ -736,6 +751,13 @@ int main(){
             //The faders, unless a button's window is open: that can be on top of them
             if( !button_window && master_strip.handleEvent( &e, x, y ) )
             {
+                int typing = master_strip.typing_wanted();
+                if( typing >= 0 )
+                {
+                    typed_fader = typing;
+                    fader_box.open( master_strip.fader_name( typing ) + " fader, in dB (-60 to +6, or off)",
+                                    master_strip.fader_text( typing ), 900 );
+                }
                 if( master_strip.mic_box_wanted() )
                 {
                     if( mic_box.is_open() )
@@ -955,7 +977,7 @@ int main(){
             mouse_light.update(175 + (int)(110 * cosf(turn)), 240 + (int)(80 * sinf(turn)), true);
         } else {
             mouse_light.update(x, y, mouse_here && !esc_button && !button_window &&
-                                     !name_box.is_open() && !color_box.is_open() && !mic_box.is_open());
+                                     !name_box.is_open() && !fader_box.is_open() && !color_box.is_open() && !mic_box.is_open());
         }
 
         // Save the settings once they've stopped changing for a second
@@ -1014,6 +1036,10 @@ int main(){
             }
             if(mic_box.is_open()){
                 mic_box.draw(settings);
+            }
+            // Last: it can be opened with the mic's box open
+            if(fader_box.is_open()){
+                fader_box.draw();
             }
             //test.draw_window();
             ourShader.use();

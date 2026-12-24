@@ -71,8 +71,9 @@ start with settings for talking:
 Master fader and meter:
 
 The strip right of the buttons sets how loud the whole board is.  Drag the fader or roll the mouse wheel
-over the strip; double click it to go back to 0 dB, which leaves the sounds as they are.  The
-bottom is silent.  The meter shows the peaks after the fader and the limiter.  The red lamps above it light
+over the strip; double click it to go back to 0 dB, which leaves the sounds as they are.  To set an
+exact level, click the number under the fader and type it (-6, +3.5, or off).  The mic's fader works
+the same way.  The bottom is silent.  The meter shows the peaks after the fader and the limiter.  The red lamps above it light
 when the sound went over 0 dB, which distorts: click them to put them out.
 
 The limiter keeps the output from distorting, however many sounds play at once: it turns the sound
