@@ -18,7 +18,7 @@ CC = g++
 COMPILER_FLAGS = -std=c++20 -O2 -fno-strict-aliasing -Wall -MMD -MP
 
 #LINKER_FLAGS specifies the libraries we're linking against
-LINKER_FLAGS = -lSDL2 -ljack -lsndfile -lsamplerate -lGLU -lGL -ldl -lfreetype -lstdc++fs
+LINKER_FLAGS = -lSDL2 -ljack -lsndfile -lsamplerate -lGLU -lGL -ldl -lfreetype
 
 #OBJ_NAME specifies the name of our exectuable
 OBJ_NAME = button

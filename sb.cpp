@@ -7,7 +7,8 @@
 //#include "button.h"
 #include "opt_window.h"
 //#define _HAS_CXX17 1
-#include <experimental/filesystem>
+#include <cerrno>
+#include <filesystem>
 //#include "opt_field.h"
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h> 
@@ -98,21 +99,22 @@ std::map<char, Character> Characters;
 
 int main(){
 
-    //std::file
-    //std::filesystem::directory_iterator d;
-    std::vector<std::string> dir;
-    for(auto& p: std::experimental::filesystem::directory_iterator("samples")){
-        dir.push_back(p.path());
+    // The shaders, font and sounds are found from the folder the board runs
+    // in, so make that the one the program is in, wherever it's started from
+    char *program_folder = SDL_GetBasePath();
+    if(program_folder != NULL){
+        if(access((std::string(program_folder) + "shaders").c_str(), R_OK) == 0 && chdir(program_folder) != 0){
+            printf("Can't go to %s: %s\n", program_folder, strerror(errno));
+        }
+        SDL_free(program_folder);
     }
 
-    for(std::size_t i = 0; i < dir.size(); i++){
-        printf("Filename: %s\n", dir[i].c_str());
-    }
-    
     //Start up SDL and create window
 	if( !init() )
 	{
 		printf( "Failed to initialize!\n" );
+		close();
+		return 1;
 	}
 	else
 	{
@@ -439,8 +441,8 @@ int main(){
             path = std::string(getcwd(cwd, sizeof(cwd)) ? cwd : ".") + "/";
             std::string folder = path + "layouts";
             std::error_code error;
-            std::experimental::filesystem::create_directory(folder, error);
-            if(std::experimental::filesystem::is_directory(folder, error)){
+            std::filesystem::create_directory(folder, error);
+            if(std::filesystem::is_directory(folder, error)){
                 path = folder + "/";
             }
             path += "layout.json";
@@ -524,7 +526,7 @@ int main(){
         const char *home = getenv("HOME");
         std::string folder = std::string(home != NULL ? home : "") + "/";
         std::error_code error;
-        bool pictures = std::experimental::filesystem::is_directory(folder + "Pictures", error);
+        bool pictures = std::filesystem::is_directory(folder + "Pictures", error);
         return pictures ? folder + "Pictures/" : folder;
     };
 
@@ -1135,7 +1137,7 @@ bool init()
                 if (!gladLoadGLLoader((GLADloadproc)SDL_GL_GetProcAddress))
                 {
                     std::cout << "Failed to initialize GLAD" << std::endl;
-                    return -1;
+                    return false;
                 }
 
                 //Fit the scene to the window

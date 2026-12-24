@@ -13,17 +13,6 @@ It needs a compiler with C++20 (g++ 11 or later), for Cycfi Q (https://github.co
 library the limiter is made with.  The parts of Q v1.5.5 it uses are in include/q and include/infra,
 under the MIT license.
 
-If you're using an older version of gcc/g++ to compile
-
-**#include <filesystem>**
-
-will need to be
-
-**#include <experimental/filesystem>**
-
-for calling the filesystem if you're not specifying namespace alias's
-you will have to use std::experimental::filesystem to use any of the filesystem stuff.
-
 Besides needing OpenGL, you will need SDL2, JACK, libsndfile and libsamplerate.
 you will also need the freetype2 library, and nlohmann/json for saving layouts.
 Saving and loading layouts opens a file dialog with zenity, so have that installed too

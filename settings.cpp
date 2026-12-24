@@ -6,14 +6,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <experimental/filesystem>
+#include <filesystem>
 #include <fstream>
 #include <tuple>
 #include <nlohmann/json.hpp>
 
 using nlohmann::json;
 using nlohmann::ordered_json;
-namespace fs = std::experimental::filesystem;
+namespace fs = std::filesystem;
 
 static std::string settings_folder()
 {
