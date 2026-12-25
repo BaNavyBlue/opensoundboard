@@ -4,14 +4,15 @@
     the main thread: no locks, no allocating, no files, no printing.
 
     - Plays go to it through a ring buffer.
-    - A sound's gain, speed and "stopped", the master gain, and the limiter's and the mic's
-      settings are atomics it reads once a block.
+    - A sound's gain, speed, sends and "stopped", the master gain, and the
+      limiter's, the echo's and the mic's settings are atomics it reads once a block.
     - It leaves the levels for the meter in atomics.
     - A freed sound is only marked stopped.  The main thread deletes it later,
       once a whole block has been mixed since, when nothing can be using it.
 */
 
 #include "audio.h"
+#include "echo_reverb.h"
 #include "limiter.h"
 #include "voice.h"
 #include "voice_changer.h"
@@ -33,7 +34,7 @@
 struct Sound {
     std::vector<float> samples;     // left, right, left, right... at the mixer's rate
     std::size_t frames = 0;
-    std::atomic<float> gain{1.0f}, speed{1.0f};
+    std::atomic<float> gain{1.0f}, speed{1.0f}, echo{0.0f}, reverb{0.0f};
     std::atomic<bool> stopped{false};
     std::atomic<bool> playing{false};   // set by the main thread, cleared by the audio thread
 };
@@ -62,6 +63,8 @@ std::atomic<bool> voice_on{false};
 std::atomic<float> voice_low_cut{80.0f}, voice_gate{VOICE_GATE_OFF}, voice_bass{0.0f}, voice_mid{0.0f},
                    voice_treble{0.0f}, voice_squeeze{0.0f}, voice_pitch{0.0f}, voice_robot_note{100.0f};
 std::atomic<bool> voice_robot{false};
+std::atomic<float> voice_echo{0.0f}, voice_reverb{0.0f};
+std::atomic<float> echo_time{0.35f}, echo_repeats{0.4f}, reverb_time{1.8f};
 std::atomic<float> gate_peak{0.0f}, squeeze_most{0.0f};     // since the main thread last took them
 std::atomic<bool> gate_open{false};
 std::atomic<float> mic_peak{0.0f};
@@ -75,7 +78,7 @@ std::atomic<float> peak_left{0.0f}, peak_right{0.0f};   // since the main thread
 struct Voice {
     Sound *sound;
     double at;                      // the next frame to play; between two if its speed isn't 1
-    float gain, speed;              // where the last block's ended
+    float gain, speed, echo, reverb;    // where the last block's ended
 };
 const int MAX_VOICES = 64;
 Voice voices[MAX_VOICES];
@@ -85,6 +88,13 @@ float boost_now = 1.0f, mic_now = 0.0f, hear_now = 0.0f;  // the same for the mi
 std::unique_ptr<LIMITER> limiter, stream_limiter;   // made before the thread starts, once the rate is known
 std::unique_ptr<VOICE_EFFECTS> effects;             // so is this
 std::unique_ptr<VOICE_CHANGER> changer;             // and this
+std::unique_ptr<ECHO_REVERB> sound_echo, mic_echo;  // and these
+
+const std::size_t MOST_FRAMES = 1024;               // mix() does longer blocks in pieces
+float sent_echo[2][MOST_FRAMES], sent_reverb[2][MOST_FRAMES];           // by the sounds
+float mic_sent_echo[MOST_FRAMES], mic_sent_reverb[MOST_FRAMES], mic_hears[MOST_FRAMES];
+float back_left[MOST_FRAMES], back_right[MOST_FRAMES];                  // from the echo and reverb
+float mic_echo_now = 0.0f, mic_reverb_now = 0.0f;   // where the last block's ended
 
 // Reads a sound between its frames, to play it at other speeds.  It weighs the
 // frames around the place with a windowed sinc.  Above speed 1 that gets wider,
@@ -133,6 +143,8 @@ void make_effects()
         stream_limiter.reset(new LIMITER(rate));
         effects.reset(new VOICE_EFFECTS(rate));
         changer.reset(new VOICE_CHANGER(rate));
+        sound_echo.reset(new ECHO_REVERB(rate));
+        mic_echo.reset(new ECHO_REVERB(rate));
     }
 }
 
@@ -144,12 +156,14 @@ void raise_peak(std::atomic<float> &peak, float level)
     }
 }
 
-// Add one block of everything playing to left and right, which are step
-// floats apart: 1 for JACK's separate buffers, 2 for SDL's interleaved one.
-// With JACK there's also the mic, and the stream's outputs.
-void mix(float *left, float *right, int step, std::size_t frames,
-         const float *mic = NULL, float *stream_left = NULL, float *stream_right = NULL)
+// Does the work of mix(), below, for at most MOST_FRAMES
+void mix_piece(float *left, float *right, int step, std::size_t frames,
+               const float *mic, float *stream_left, float *stream_right)
 {
+    for(int side = 0; side < 2; side++){
+        std::fill_n(sent_echo[side], frames, 0.0f);
+        std::fill_n(sent_reverb[side], frames, 0.0f);
+    }
     for(std::size_t i = 0; i < frames; i++){
         left[i * step] = right[i * step] = 0.0f;
     }
@@ -159,7 +173,8 @@ void mix(float *left, float *right, int step, std::size_t frames,
     for(; out != in; out++){
         Sound *sound = ring[out % RING_SIZE];
         if(voice_count < MAX_VOICES && !sound->stopped.load()){
-            voices[voice_count++] = { sound, 0.0, sound->gain.load(), sound->speed.load() };
+            voices[voice_count++] = { sound, 0.0, sound->gain.load(), sound->speed.load(),
+                                      sound->echo.load(), sound->reverb.load() };
         } else {
             sound->playing.store(false);
         }
@@ -175,6 +190,20 @@ void mix(float *left, float *right, int step, std::size_t frames,
         float target = stopped ? 0.0f : sound.gain.load();
         float slope = (target - voice.gain) / frames;
         float speed_target = sound.speed.load();
+        float echo_target = sound.echo.load(), echo_slope = (echo_target - voice.echo) / frames;
+        float reverb_target = sound.reverb.load(), reverb_slope = (reverb_target - voice.reverb) / frames;
+        bool sends = echo_target != 0.0f || voice.echo != 0.0f || reverb_target != 0.0f || voice.reverb != 0.0f;
+        auto add = [&](std::size_t i, float l, float r){
+            left[i * step] += l;
+            right[i * step] += r;
+            if(sends){
+                float echo = voice.echo + echo_slope * (i + 1), reverb = voice.reverb + reverb_slope * (i + 1);
+                sent_echo[0][i] += l * echo;
+                sent_echo[1][i] += r * echo;
+                sent_reverb[0][i] += l * reverb;
+                sent_reverb[1][i] += r * reverb;
+            }
+        };
         std::size_t whole = (std::size_t)voice.at;
         if(speed_target == 1.0f && voice.speed == 1.0f && voice.at == whole){
             // As it is
@@ -182,8 +211,7 @@ void mix(float *left, float *right, int step, std::size_t frames,
             const float *from = sound.samples.data() + whole * 2;
             for(std::size_t i = 0; i < count; i++){
                 float gain = voice.gain + slope * (i + 1);
-                left[i * step] += from[i * 2] * gain;
-                right[i * step] += from[i * 2 + 1] * gain;
+                add(i, from[i * 2] * gain, from[i * 2 + 1] * gain);
             }
             voice.at += count;
         } else {
@@ -193,19 +221,30 @@ void mix(float *left, float *right, int step, std::size_t frames,
                 float speed = voice.speed + speed_slope * (i + 1);
                 float l, r;
                 read_between(sound, voice.at, speed, l, r);
-                left[i * step] += l * gain;
-                right[i * step] += r * gain;
+                add(i, l * gain, r * gain);
                 voice.at += speed;
             }
             voice.speed = speed_target;
         }
         voice.gain = target;
+        voice.echo = echo_target;
+        voice.reverb = reverb_target;
         if(stopped || voice.at >= sound.frames){
             voice.sound->playing.store(false);
             voice = voices[--voice_count];
         } else {
             v++;
         }
+    }
+
+    // The echo and reverb of the sounds go wherever the sounds do
+    const ECHO_SETTINGS echo_settings = { echo_time.load(), echo_repeats.load(), reverb_time.load() };
+    const float *const sounds_echo[2] = { sent_echo[0], sent_echo[1] };
+    const float *const sounds_reverb[2] = { sent_reverb[0], sent_reverb[1] };
+    sound_echo->process(sounds_echo, sounds_reverb, back_left, back_right, frames, echo_settings);
+    for(std::size_t i = 0; i < frames; i++){
+        left[i * step] += back_left[i];
+        right[i * step] += back_right[i];
     }
 
     // The mic goes in the middle, sliding to a new gain like the sounds do.
@@ -228,17 +267,34 @@ void mix(float *left, float *right, int step, std::size_t frames,
         float level = mic_level.load();
         float mic_target = mic_live.load() ? level : 0.0f, hear_target = mic_hear.load() ? 1.0f : 0.0f;
         float mic_slope = (mic_target - mic_now) / frames, hear_slope = (hear_target - hear_now) / frames;
+        float echo_target = voice_echo.load(), echo_slope = (echo_target - mic_echo_now) / frames;
+        float reverb_target = voice_reverb.load(), reverb_slope = (reverb_target - mic_reverb_now) / frames;
         float high = 0.0f;
         for(std::size_t i = 0; i < frames; i++){
             float clean = changer->process(effects->process(mic[i] * (boost_now + boost_slope * (i + 1))));
             float voice = clean * (mic_now + mic_slope * (i + 1));
-            float heard = voice * (hear_now + hear_slope * (i + 1));
+            mic_hears[i] = hear_now + hear_slope * (i + 1);
+            float heard = voice * mic_hears[i];
+            mic_sent_echo[i] = voice * (mic_echo_now + echo_slope * (i + 1));
+            mic_sent_reverb[i] = voice * (mic_reverb_now + reverb_slope * (i + 1));
             high = std::max(high, std::fabs(clean));
             stream_left[i] = left[i * step] + voice;
             stream_right[i] = right[i * step] + voice;
             left[i * step] += heard;
             right[i * step] += heard;
         }
+        // And its echo and reverb, which carry on when it's muted
+        const float *const to_echo[2] = { mic_sent_echo, mic_sent_echo };
+        const float *const to_reverb[2] = { mic_sent_reverb, mic_sent_reverb };
+        mic_echo->process(to_echo, to_reverb, back_left, back_right, frames, echo_settings);
+        for(std::size_t i = 0; i < frames; i++){
+            stream_left[i] += back_left[i];
+            stream_right[i] += back_right[i];
+            left[i * step] += back_left[i] * mic_hears[i];
+            right[i * step] += back_right[i] * mic_hears[i];
+        }
+        mic_echo_now = echo_target;
+        mic_reverb_now = reverb_target;
         boost_now = boost_target;
         mic_now = mic_target;
         hear_now = hear_target;
@@ -281,6 +337,22 @@ void mix(float *left, float *right, int step, std::size_t frames,
     raise_peak(peak_left, high_left);
     raise_peak(peak_right, high_right);
     blocks.fetch_add(1);
+}
+
+// Fill left and right, which are step floats apart, with one block of
+// everything playing: 1 for JACK's separate buffers, 2 for SDL's interleaved
+// one.  With JACK there's also the mic, and the stream's outputs.
+void mix(float *left, float *right, int step, std::size_t frames,
+         const float *mic = NULL, float *stream_left = NULL, float *stream_right = NULL)
+{
+    for(std::size_t at = 0; at < frames; at += MOST_FRAMES){
+        std::size_t count = std::min(frames - at, MOST_FRAMES);
+        if(stream_left != NULL){
+            mix_piece(left + at * step, right + at * step, step, count, mic + at, stream_left + at, stream_right + at);
+        } else {
+            mix_piece(left + at * step, right + at * step, step, count, NULL, NULL, NULL);
+        }
+    }
 }
 
 // ---- JACK ----
@@ -675,6 +747,19 @@ void sound_set_speed(Sound *sound, float speed)
     sound->speed = std::clamp(speed, 0.5f, 2.0f);
 }
 
+void sound_set_sends(Sound *sound, float echo, float reverb)
+{
+    sound->echo = echo;
+    sound->reverb = reverb;
+}
+
+void audio_set_echo(const ECHO_SETTINGS &settings)
+{
+    echo_time = settings.echo_time;
+    echo_repeats = settings.echo_repeats;
+    reverb_time = settings.reverb_time;
+}
+
 bool sound_playing(const Sound *sound)
 {
     return have_output() && sound->playing;
@@ -756,6 +841,8 @@ void audio_set_voice(const VOICE &voice)
     voice_pitch = voice.pitch;
     voice_robot = voice.robot;
     voice_robot_note = voice.robot_note;
+    voice_echo = voice.echo;
+    voice_reverb = voice.reverb;
 }
 
 void audio_take_voice(float &level, bool &open, float &squeezed)

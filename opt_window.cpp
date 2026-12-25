@@ -216,7 +216,7 @@ void OPT_WINDOW::draw_window()
 void OPT_WINDOW::init_fields()
 {
     if(W_TYPE == ESC_WIN){
-        for(int i = 0; i < 5; i++){
+        for(int i = 0; i < 6; i++){
             OPT_FIELD field(shader, text_shader, 0.0, 0.0, i, Characters, ESC_WIN);
             field.model = model;
             field.projection = projection;
@@ -231,8 +231,10 @@ void OPT_WINDOW::init_fields()
         fields[2].TYPE = LOAD;
         fields[3].label = "SETTINGS";
         fields[3].TYPE = SETTINGS_ROW;
-        fields[4].label = "EXIT";
-        fields[4].TYPE = EXIT;
+        fields[4].label = "EFFECTS";
+        fields[4].TYPE = EFFECTS_ROW;
+        fields[5].label = "EXIT";
+        fields[5].TYPE = EXIT;
     } else if(W_TYPE == BUTTON_WIN){
         for(int i = 0; i < 8; i++){
             OPT_FIELD field(shader, text_shader, 0.0f, 0.0f, i, Characters, BUTTON_WIN);
@@ -263,6 +265,14 @@ void OPT_WINDOW::init_fields()
                     field.TYPE = PITCH;
                     field.set_semitones(0);
                     break;
+                case 6:
+                    field.TYPE = ECHO_SEND;
+                    field.set_level(0.0f);
+                    break;
+                case 7:
+                    field.TYPE = REVERB_SEND;
+                    field.set_level(0.0f);
+                    break;
                 default:
                    field.label = "Field" + std::to_string(i); 
                    field.TYPE = NONE;
@@ -285,20 +295,20 @@ void OPT_WINDOW::set_field_values()
     }
 }
 
-OPT_FIELD *OPT_WINDOW::volume_field()
+OPT_FIELD *OPT_WINDOW::row(FIELD_TYPE type)
 {
     for(OPT_FIELD &field : fields){
-        if(field.TYPE == VOLUME){
+        if(field.TYPE == type){
             return &field;
         }
     }
     return NULL;
 }
 
-OPT_FIELD *OPT_WINDOW::pitch_field()
+OPT_FIELD *OPT_WINDOW::dragged()
 {
     for(OPT_FIELD &field : fields){
-        if(field.TYPE == PITCH){
+        if(field.dragging){
             return &field;
         }
     }

@@ -22,7 +22,7 @@
 
 struct Sound;
 
-// The mic's effects: see voice.h, and voice_changer.h for the last three
+// The mic's effects: see voice.h, and voice_changer.h for the pitch and robot
 const float VOICE_GATE_OFF = -80.0f;
 struct VOICE {
     bool on = false;
@@ -33,7 +33,17 @@ struct VOICE {
     float pitch = 0.0f;             // semitones, -12 to 12; works with on off too
     bool robot = false;             // so does this
     float robot_note = 100.0f;      // Hz, 50 to 300
+    float echo = 0.0f, reverb = 0.0f;   // how much goes to them, 0 to 1; these work with on off too
     bool operator==(const VOICE &) const = default;
+};
+
+// The echo and reverb everything shares: see echo_reverb.h
+const float ECHO_LONGEST = 1.0f;
+struct ECHO_SETTINGS {
+    float echo_time = 0.35f;        // seconds between echoes, 0.05 to ECHO_LONGEST
+    float echo_repeats = 0.4f;      // how loud each is next to the one before, 0 to 0.85
+    float reverb_time = 1.8f;       // seconds it takes to fade away, 0.3 to 6
+    bool operator==(const ECHO_SETTINGS &) const = default;
 };
 
 // Start playing, through JACK or else SDL.  Returns false if neither works;
@@ -64,6 +74,11 @@ void sound_set_gain(Sound *sound, float gain);
 // How fast it plays, 0.5 to 2: 2 is an octave up in half the time.  One
 // that's playing changes right away.
 void sound_set_speed(Sound *sound, float speed);
+// How much of it goes to the echo and the reverb, 0 to 1, besides playing as
+// usual.  One that's playing changes right away.
+void sound_set_sends(Sound *sound, float echo, float reverb);
+// What the echo and the reverb are like, for the sounds and the mic
+void audio_set_echo(const ECHO_SETTINGS &settings);
 
 // The master fader, over everything the board plays: 1 leaves it as it is,
 // 0 is silent.  It can go above 1.

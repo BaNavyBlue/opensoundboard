@@ -59,12 +59,21 @@ start with settings for talking:
 - Bass, Mid and Treble change the tone.
 - Compress evens out quiet and loud words.  The bar on it shows how much it's turning you down.
 
-Under those, two that change who you sound like.  They work with the voice effects on or off:
+On the left are the ones that change who you sound like.  They work with the voice effects on or off:
 
 - Pitch makes your voice up to an octave higher or lower, in semitones, at the same speed.  It
   delays the mic by up to 20 ms while it isn't 0.
 - Robot says your words on one note.  Its slider sets the note; the button turns it on and off.
   With Pitch as well, the robot sounds smaller or bigger.
+- Echo and Reverb set how much of your voice goes to those.
+
+Echo and reverb:
+
+Every button and the mic share one kind of echo and one kind of reverb, and each has its own amount.
+Right click a button and drag its Echo or Reverb row; the mic's are in the Mic... box.  Double click
+one to turn it off.  EFFECTS on the Esc menu sets what they're like: the time between echoes, how
+loud each repeat is, and how long the reverb lasts.  The buttons still play while that's open.  The
+amounts are saved with the layout, and the rest with the settings.
 
 Master fader and meter:
 
@@ -103,7 +112,7 @@ background, which gets a thin dark or light edge so it can be read over any pict
 Layouts:
 
 Press Esc for the menu.  NEW empties the board, SAVE writes the board's labels, sounds,
-colors, volumes and pitches to a .json file, and LOAD reads one back.  The file has one line per button
+colors, volumes, pitches, echo and reverb to a .json file, and LOAD reads one back.  The file has one line per button
 and can be edited by hand; layout.h describes the format.  The dialogs start in the layouts
 folder, which git ignores.
 

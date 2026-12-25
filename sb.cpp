@@ -20,6 +20,7 @@
 #include "master_strip.h"
 #include "settings_box.h"
 #include "mic_box.h"
+#include "effects_box.h"
 #include "background.h"
 #include "viewport.h"
 //#include "shaderx.h"
@@ -433,6 +434,9 @@ int main(){
     MIC_BOX mic_box(&window_shader, &shader, &Characters);
     bool mic_was_live = false;
 
+    // EFFECTS on the Esc menu
+    EFFECTS_BOX effects_box(&window_shader, &shader, &Characters);
+
     // The picture behind the board
     BACKGROUND background(&background_shader);
     std::string background_message;
@@ -659,6 +663,19 @@ int main(){
                 continue;
             }
 
+            //The effects box takes the rest, but the buttons beside it still play
+            if( effects_box.is_open() )
+            {
+                if( !effects_box.handleEvent( &e, x, y, settings.echo ) )
+                {
+                    for( BUTTON &button : button_vec )
+                    {
+                        button.handleEvent( &e, x, y );
+                    }
+                }
+                continue;
+            }
+
             //The faders, unless a button's window is open: that can be on top of them
             if( !button_window && master_strip.handleEvent( &e, x, y ) )
             {
@@ -703,19 +720,11 @@ int main(){
 
             //Handle button option window
             if(button_window){
-                OPT_FIELD *volume = button_vec[button_win_ID].Button_Window->volume_field();
-                OPT_FIELD *pitch = button_vec[button_win_ID].Button_Window->pitch_field();
-                //Dragging the pitch slider: the same as volume
-                if( pitch->dragging )
+                //Dragging a slider: the window stays open wherever the mouse goes
+                if( OPT_FIELD *slider = button_vec[button_win_ID].Button_Window->dragged() )
                 {
-                    pitch->handleEvent( &e, x, y );
-                    button_vec[button_win_ID].set_pitch( pitch->semitones() );
-                }
-                //Dragging the volume slider: the window stays open wherever the mouse goes
-                else if( volume->dragging )
-                {
-                    volume->handleEvent( &e, x, y );
-                    button_vec[button_win_ID].set_volume( volume->level );
+                    slider->handleEvent( &e, x, y );
+                    button_vec[button_win_ID].read_sliders();
                 }
                 //Mouse is left of the button
                 else if( x < button_vec[button_win_ID].Button_Window->S_COORD_TL.x )
@@ -743,13 +752,7 @@ int main(){
                     for(std::size_t i = 0; i < button_vec[button_win_ID].Button_Window->fields.size(); i++){
                         button_vec[button_win_ID].Button_Window->fields[i].handleEvent(&e, x, y);
                     }
-                    if(volume->dragging){
-                        button_vec[button_win_ID].set_volume(volume->level);
-                    }
-                    // Not only while it's dragged: a double click resets it
-                    if(pitch->semitones() != button_vec[button_win_ID].pitch){
-                        button_vec[button_win_ID].set_pitch(pitch->semitones());
-                    }
+                    button_vec[button_win_ID].read_sliders();
                     // Name, Color, Remove or Sample Select: close the window, and note the button now,
                     // before another event can change button_win_ID
                     if(menu_request == LABEL){
@@ -843,6 +846,11 @@ int main(){
                 show_status("New board", true);
             } else if(request == SETTINGS_ROW){
                 settings_box.open();
+            } else if(request == EFFECTS_ROW){
+                mic_box.close();
+                button_window = false;
+                button_win_ID = -1;
+                effects_box.open();
             } else if(request == SAMPLE){
                 if(file_dialog_open()){
                     show_status("A file dialog is already open", false);
@@ -889,6 +897,7 @@ int main(){
         mic_was_live = master_strip.mic_live();
         audio_set_mic(mic_was_live, powf(10.0f, settings.mic_boost / 20.0f), master_strip.mic_gain(), settings.mic_hear);
         audio_set_voice(settings.voice);
+        audio_set_echo(settings.echo);
         mic_box.update();
 
         master_strip.update();
@@ -899,7 +908,7 @@ int main(){
             mouse_light.update(175 + (int)(110 * cosf(turn)), 240 + (int)(80 * sinf(turn)), true);
         } else {
             mouse_light.update(x, y, mouse_here && !esc_button && !button_window &&
-                                     !name_box.is_open() && !fader_box.is_open() && !color_box.is_open() && !mic_box.is_open());
+                                     !name_box.is_open() && !fader_box.is_open() && !color_box.is_open() && !mic_box.is_open() && !effects_box.is_open());
         }
 
         // Save the settings once they've stopped changing for a second
@@ -961,6 +970,9 @@ int main(){
             }
             if(mic_box.is_open()){
                 mic_box.draw(settings);
+            }
+            if(effects_box.is_open()){
+                effects_box.draw(settings.echo);
             }
             // Last: it can be opened with the mic's box open
             if(fader_box.is_open()){

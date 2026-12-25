@@ -7,7 +7,7 @@
 
 extern bool gRenderQuad;
 extern bool quit;
-// Set when NEW, SAVE, LOAD or SETTINGS on the Esc menu, or the name, Sample Select, Color or
+// Set when NEW, SAVE, LOAD, SETTINGS or EFFECTS on the Esc menu, or the name, Sample Select, Color or
 // Remove in a button's window, is clicked, for the main loop to carry out (it sets it back to NONE).
 extern FIELD_TYPE menu_request;
 
@@ -26,12 +26,12 @@ class OPT_FIELD{
         glm::mat4 model;
         glm::mat4 projection;
         float MOE = 0.0f; // Mouse over Event To change back ground "brightness"
-        // VOLUME and PITCH rows are sliders: how far along it is, 0 to 1.  Volume
-        // has steps of 0.01, and pitch one for each semitone.
+        // VOLUME, PITCH, ECHO_SEND and REVERB_SEND rows are sliders: how far along
+        // it is, 0 to 1.  Pitch has a step for each semitone, and the others 0.01.
         float level = 0.0f;
         bool dragging = false;
         void set_level(float value);   // also updates the label; redraw with init_field()
-        bool slider() const { return TYPE == VOLUME || TYPE == PITCH; }
+        bool slider() const { return TYPE == VOLUME || TYPE == PITCH || TYPE == ECHO_SEND || TYPE == REVERB_SEND; }
         // A PITCH row's level in semitones, -12 to 12
         void set_semitones(int semitones);
         int semitones() const;

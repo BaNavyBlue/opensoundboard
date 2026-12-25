@@ -345,6 +345,7 @@ bool BUTTON::set_sample(const std::string &path)
     }
     set_volume(volume);     // a new sound starts at full volume
     set_pitch(pitch);       // and at its own pitch
+    set_sends(echo, reverb);
     return true;
 }
 
@@ -363,6 +364,47 @@ void BUTTON::set_pitch(int semitones)
         return;
     }
     sound_set_speed(sample, std::pow(2.0f, pitch / 12.0f));
+}
+
+void BUTTON::set_sends(float to_echo, float to_reverb)
+{
+    echo = glm::clamp(to_echo, 0.0f, 1.0f);
+    reverb = glm::clamp(to_reverb, 0.0f, 1.0f);
+    if(sample != NULL){
+        sound_set_sends(sample, echo, reverb);
+    }
+}
+
+void BUTTON::show_sliders()
+{
+    Button_Window->row(VOLUME)->set_level(volume);
+    Button_Window->row(PITCH)->set_semitones(pitch);
+    Button_Window->row(ECHO_SEND)->set_level(echo);
+    Button_Window->row(REVERB_SEND)->set_level(reverb);
+    for(OPT_FIELD &field : Button_Window->fields){
+        field.dragging = false;
+    }
+}
+
+void BUTTON::read_sliders()
+{
+    // Only one that moved: the sliders round to whole percents, and a layout
+    // written by hand can have values between them
+    auto moved = [](const OPT_FIELD *field, float value){ return std::fabs(field->level - value) > 0.0051f; };
+    OPT_FIELD *level = Button_Window->row(VOLUME), *semitones = Button_Window->row(PITCH);
+    OPT_FIELD *to_echo = Button_Window->row(ECHO_SEND), *to_reverb = Button_Window->row(REVERB_SEND);
+    if(level->dragging || moved(level, volume)){
+        set_volume(level->level);
+    }
+    if(semitones->semitones() != pitch){
+        set_pitch(semitones->semitones());
+    }
+    if(to_echo->dragging || moved(to_echo, echo)){
+        set_sends(to_echo->level, reverb);
+    }
+    if(to_reverb->dragging || moved(to_reverb, reverb)){
+        set_sends(echo, to_reverb->level);
+    }
 }
 
 // As much of a file or button name as fits across the button's face.
@@ -524,10 +566,7 @@ void BUTTON::handleEvent( SDL_Event* e, int &x, int &y)
                     Button_Window->model = glm::scale(Button_Window->model, glm::vec3(SCALE_OPT_WIN));
                     Button_Window->calc_bound_box();
                     Button_Window->fields[0].label = label;
-                    Button_Window->volume_field()->set_level(volume);
-                    Button_Window->volume_field()->dragging = false;
-                    Button_Window->pitch_field()->set_semitones(pitch);
-                    Button_Window->pitch_field()->dragging = false;
+                    show_sliders();
                     Button_Window->set_field_values();
                     button_window = true;
                     gRenderQuad = true;

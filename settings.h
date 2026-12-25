@@ -33,6 +33,7 @@ struct SETTINGS{
     bool mic_hear = false;      // play it on the speakers too, not only the stream
     std::string mic_input;      // its JACK port, or "" for the first one there is
     VOICE voice;                // the mic's effects
+    ECHO_SETTINGS echo;         // the echo and reverb everything shares
     // Whether the mic is on isn't kept: the board always starts with it muted
     glm::vec3 label_color = glm::vec3(0.0f);    // the names on the buttons
     glm::vec3 text_color = glm::vec3(1.0f);     // the text on the background

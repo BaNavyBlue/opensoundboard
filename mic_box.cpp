@@ -8,39 +8,42 @@ extern bool gRenderQuad;
 
 namespace {
 
-const Rect BOX   = { 596,  20, 436, 660 };
-const Rect INPUT = { 616,  94, 396,  36 };      // click for the next input
-const Rect HEAR  = { 776, 196, 100,  36 };
-const Rect CLOSE = { 892, 632, 120,  36 };
-const Rect VOICE_ON = { 776, 290, 100, 34 };
-const Rect ROBOT_ON = { 616, 592, 90, 28 };     // where its slider's name would be
-const float LABEL_X = 616, SCALE = 0.17f;
+// Two columns: the mic itself and who you sound like, then the voice effects
+const Rect BOX   = { 164,  90, 868, 440 };
+const Rect INPUT = { 184, 164, 396,  36 };      // click for the next input
+const Rect HEAR  = { 344, 258, 100,  34 };
+const Rect CLOSE = { 892, 478, 120,  36 };
+const Rect VOICE_ON = { 776, 164, 100, 36 };
+const Rect ROBOT_ON = { 184, 384, 90, 28 };     // where its slider's name would be
+const float LEFT_X = 184, RIGHT_X = 616, SCALE = 0.17f;
 
 struct Slider {
     const char *name;
-    float y;
+    float x, y;
     float low, high, step;
     float &(*value)(SETTINGS &);
     float start;                                // double click for this
 };
 const VOICE START;
 const Slider SLIDERS[] = {
-    { "Boost",      150,   0,  30, 1,     [](SETTINGS &s) -> float & { return s.mic_boost; },     0 },
-    { "Low cut",    338,  20, 300, 5,     [](SETTINGS &s) -> float & { return s.voice.low_cut; }, START.low_cut },
-    { "Noise gate", 372, VOICE_GATE_OFF, -20, 1, [](SETTINGS &s) -> float & { return s.voice.gate; }, START.gate },
-    { "Bass",       406, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.bass; },    0 },
-    { "Mid",        440, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.mid; },     0 },
-    { "Treble",     474, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.treble; },  0 },
-    { "Compress",   508,   0,   1, 0.05f, [](SETTINGS &s) -> float & { return s.voice.squeeze; }, START.squeeze },
-    { "Pitch",      556, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.pitch; },   0 },
-    { "",           594,  50, 300, 5,     [](SETTINGS &s) -> float & { return s.voice.robot_note; }, START.robot_note },
+    { "Boost",      LEFT_X,  218,   0,  30, 1,     [](SETTINGS &s) -> float & { return s.mic_boost; },     0 },
+    { "Low cut",    RIGHT_X, 218,  20, 300, 5,     [](SETTINGS &s) -> float & { return s.voice.low_cut; }, START.low_cut },
+    { "Noise gate", RIGHT_X, 256, VOICE_GATE_OFF, -20, 1, [](SETTINGS &s) -> float & { return s.voice.gate; }, START.gate },
+    { "Bass",       RIGHT_X, 294, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.bass; },    0 },
+    { "Mid",        RIGHT_X, 332, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.mid; },     0 },
+    { "Treble",     RIGHT_X, 370, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.treble; },  0 },
+    { "Compress",   RIGHT_X, 408,   0,   1, 0.05f, [](SETTINGS &s) -> float & { return s.voice.squeeze; }, START.squeeze },
+    { "Pitch",      LEFT_X,  348, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.pitch; },   0 },
+    { "",           LEFT_X,  386,  50, 300, 5,     [](SETTINGS &s) -> float & { return s.voice.robot_note; }, START.robot_note },
+    { "Echo",       LEFT_X,  424,   0,   1, 0.05f, [](SETTINGS &s) -> float & { return s.voice.echo; },    0 },
+    { "Reverb",     LEFT_X,  462,   0,   1, 0.05f, [](SETTINGS &s) -> float & { return s.voice.reverb; },  0 },
 };
 const int SLIDER_COUNT = sizeof(SLIDERS) / sizeof(SLIDERS[0]);
-enum { BOOST, LOW_CUT, GATE, BASS, MID, TREBLE, SQUEEZE, SEMITONES, ROBOT };
+enum { BOOST, LOW_CUT, GATE, BASS, MID, TREBLE, SQUEEZE, SEMITONES, ROBOT, TO_ECHO, TO_REVERB };
 
 Rect slider_rect(int i)
 {
-    return { 716, SLIDERS[i].y, 210, 24 };
+    return { SLIDERS[i].x + 100, SLIDERS[i].y, 210, 24 };
 }
 
 std::string value_text(int i, float value)
@@ -48,7 +51,7 @@ std::string value_text(int i, float value)
     char text[32];
     if(i == LOW_CUT || i == ROBOT){
         snprintf(text, sizeof(text), "%.0f Hz", value);
-    } else if(i == SQUEEZE){
+    } else if(i == SQUEEZE || i == TO_ECHO || i == TO_REVERB){
         snprintf(text, sizeof(text), "%.0f%%", value * 100);
     } else if(i == SEMITONES){
         snprintf(text, sizeof(text), value == 0.0f ? "0" : "%+.0f", value);
@@ -161,9 +164,9 @@ void MIC_BOX::draw(const SETTINGS &settings)
         panel.text(s, r.x + (r.w - panel.width(s) * scale) / 2, r.y + r.h / 2 + 41 * scale, scale);
     };
     panel.framed(BOX, 4, PANEL_EDGE, PANEL_BACK);
-    panel.text("Mic", LABEL_X, 54, 0.22f);
+    panel.text("Mic", LEFT_X, 124, 0.22f);
 
-    panel.text(inputs.size() > 1 ? "Input (click for the next one)" : "Input", LABEL_X, 84, 0.13f);
+    panel.text(inputs.size() > 1 ? "Input (click for the next one)" : "Input", LEFT_X, 154, 0.13f);
     panel.framed(INPUT, 2, PANEL_EDGE, DARK);
     centered(inputs.empty() ? "No inputs found" : current, INPUT);
 
@@ -171,12 +174,12 @@ void MIC_BOX::draw(const SETTINGS &settings)
     for(int i = 0; i < SLIDER_COUNT; i++){
         const Slider &s = SLIDERS[i];
         Rect r = slider_rect(i);
-        bool works = i == BOOST || i == SEMITONES || (i == ROBOT ? settings.voice.robot : settings.voice.on);
+        bool works = i == ROBOT ? settings.voice.robot : s.x == LEFT_X || settings.voice.on;
         float value = s.value(shown);
         auto place = [&](float v){ return r.x + glm::clamp((v - s.low) / (s.high - s.low), 0.0f, 1.0f) * r.w; };
         // Filled from the end that does nothing, or from the middle
         float at = place(value), from = place(s.low < 0 && s.high > 0 ? 0.0f : s.low);
-        panel.text(s.name, LABEL_X, r.y + 19, 0.15f);
+        panel.text(s.name, s.x, r.y + 19, 0.15f);
         panel.framed(r, 1, PANEL_EDGE, black);
         panel.rect({ glm::max(glm::min(at, from), r.x + 1), r.y + 1, glm::max(std::fabs(at - from) - 2, 0.0f), r.h - 2 }, works ? CHOSEN : GRAY);
         if(works && i == GATE){
@@ -188,22 +191,22 @@ void MIC_BOX::draw(const SETTINGS &settings)
             panel.rect({ r.x + 1, r.y + r.h - 8, glm::clamp(squeezed / 20.0f, 0.0f, 1.0f) * (r.w - 2), 7 }, AMBER);
         }
         panel.rect({ at - 3, r.y - 3, 6, r.h + 6 }, white);
-        panel.text(value_text(i, value), 942, r.y + 19, SCALE);
+        panel.text(value_text(i, value), s.x + 326, r.y + 19, SCALE);
     }
 
-    panel.text("Hear yourself", LABEL_X, HEAR.y + 25, SCALE);
+    panel.text("Hear yourself", LEFT_X, HEAR.y + 24, SCALE);
     panel.framed(HEAR, 2, PANEL_EDGE, settings.mic_hear ? CHOSEN : DARK);
     centered(settings.mic_hear ? "On" : "Off", HEAR);
-    panel.text("Only with headphones:", LABEL_X, 252, 0.12f);
-    panel.text("speakers would feed back into the mic", LABEL_X, 268, 0.12f);
+    panel.text("Only with headphones:", LEFT_X, 308, 0.12f);
+    panel.text("speakers would feed back into the mic", LEFT_X, 324, 0.12f);
 
-    panel.text("Voice effects", LABEL_X, VOICE_ON.y + 24, SCALE);
+    panel.text("Voice effects", RIGHT_X, VOICE_ON.y + 25, SCALE);
     panel.framed(VOICE_ON, 2, PANEL_EDGE, settings.voice.on ? CHOSEN : DARK);
     centered(settings.voice.on ? "On" : "Off", VOICE_ON);
-    panel.text("These two work with voice effects off too", LABEL_X, 548, 0.12f);
     panel.framed(ROBOT_ON, 2, PANEL_EDGE, settings.voice.robot ? CHOSEN : DARK);
     centered("Robot", ROBOT_ON);
-    panel.text("Double click a slider to reset it", LABEL_X, 656, 0.12f);
+    panel.text("EFFECTS on the Esc menu shapes the echo and reverb", LEFT_X, 508, 0.12f);
+    panel.text("Double click a slider to reset it", RIGHT_X, 460, 0.12f);
     panel.button(CLOSE, "Close", hover);
     panel.draw();
 }

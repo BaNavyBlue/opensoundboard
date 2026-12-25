@@ -49,6 +49,8 @@ class BUTTON{
         float volume = 1.0f;    // 0 silent to 1 full; change it with set_volume()
         int pitch = 0;          // semitones, -12 to 12; change it with set_pitch()
 
+        float echo = 0.0f, reverb = 0.0f;   // how much goes to them, 0 to 1; change them with set_sends()
+
         // Constructor
         BUTTON();
         BUTTON(Shader *Body, Shader *Text, std::map<char, Character> *Font_Map);
@@ -74,6 +76,13 @@ class BUTTON{
         // Play it higher and faster, or lower and slower, like a tape.  Works
         // like set_volume.
         void set_pitch(int semitones);
+        // How much of it goes to the echo and the reverb (echo_reverb.h).
+        // Works like set_volume.
+        void set_sends(float to_echo, float to_reverb);
+        // Put this button's values on its window's sliders, or the sliders'
+        // on the button
+        void show_sliders();
+        void read_sliders();
         // Take the sound off this button, stopping it if it's playing.
         void clear_sample();
 

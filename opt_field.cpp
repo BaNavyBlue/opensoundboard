@@ -128,7 +128,7 @@ void OPT_FIELD::set_level(float value)
     }
     int percent = (int)(glm::clamp(value, 0.0f, 1.0f) * 100.0f + 0.5f);
     level = percent / 100.0f;
-    label = "Volume " + std::to_string(percent) + "%";
+    label = (TYPE == ECHO_SEND ? "Echo " : TYPE == REVERB_SEND ? "Reverb " : "Volume ") + std::to_string(percent) + "%";
 }
 
 void OPT_FIELD::init_text(float x, float y, float z, glm::vec3 color)
@@ -397,12 +397,16 @@ void OPT_FIELD::handleEvent( SDL_Event* e, int &x, int &y )
                 if(e->button.button == SDL_BUTTON_LEFT){
                     if(TYPE == EXIT){
                         quit = true;
-                    } else if(TYPE == NEW || TYPE == SAVE || TYPE == LOAD || TYPE == SETTINGS_ROW ||
+                    } else if(TYPE == NEW || TYPE == SAVE || TYPE == LOAD || TYPE == SETTINGS_ROW || TYPE == EFFECTS_ROW ||
                               TYPE == LABEL || TYPE == SAMPLE || TYPE == COLOR || TYPE == REMOVE){
                         menu_request = TYPE;
                     } else if(TYPE == PITCH && e->button.clicks == 2){
                         // Back to how it was recorded
                         set_semitones(0);
+                        init_field();
+                        gRenderQuad = true;
+                    } else if((TYPE == ECHO_SEND || TYPE == REVERB_SEND) && e->button.clicks == 2){
+                        set_level(0.0f);
                         init_field();
                         gRenderQuad = true;
                     } else if(slider()){

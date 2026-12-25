@@ -29,10 +29,10 @@ class OPT_WINDOW{
         void init_fields();
         void handleEvent( SDL_Event* e, int &x, int &y );
         void set_field_values();
-        // The Volume row of a button's window (NULL on the Esc menu)
-        OPT_FIELD *volume_field();
-        // and its Pitch row
-        OPT_FIELD *pitch_field();
+        // The row of this type, or NULL if this window has none
+        OPT_FIELD *row(FIELD_TYPE type);
+        // The slider that's being dragged, or NULL
+        OPT_FIELD *dragged();
         void calc_bound_box();
         // Unlight any field the mouse was over, for when the window closes.
         void clear_hover();

@@ -115,6 +115,7 @@ void clear_button(BUTTON &button, int slot)
     button.Button_Color = default_button_color(slot);
     button.set_volume(1.0f);
     button.set_pitch(0);
+    button.set_sends(0.0f, 0.0f);
     button.init_button();
     gRenderQuad = true;
 }
@@ -146,6 +147,8 @@ bool save_layout(const std::vector<BUTTON> &buttons, const std::string &path, st
                                                tidy(button.Button_Color.z) });
         entry["volume"] = tidy(button.volume);
         entry["pitch"] = button.pitch;
+        entry["echo"] = tidy(button.echo);
+        entry["reverb"] = tidy(button.reverb);
         // replace: a path that isn't UTF-8 gets U+FFFD instead of an exception
         text += "    " + entry.dump(-1, ' ', false, json::error_handler_t::replace);
         text += (i + 1 < buttons.size()) ? ",\n" : "\n";
@@ -191,6 +194,7 @@ struct LayoutEntry {
     glm::vec3 color;
     float volume = 1.0f;
     int pitch = 0;
+    float echo = 0.0f, reverb = 0.0f;
 };
 }
 
@@ -283,6 +287,15 @@ static bool read_entries(const json &doc, std::size_t slots, std::vector<LayoutE
             }
             entry.pitch = (int)std::lround(glm::clamp(item["pitch"].get<float>(), -12.0f, 12.0f));
         }
+        for(auto [name, value] : { std::pair("echo", &entry.echo), std::pair("reverb", &entry.reverb) }){
+            if(item.contains(name)){
+                if(!item[name].is_number()){
+                    problem = where + ": " + name + " isn't a number";
+                    return false;
+                }
+                *value = glm::clamp(item[name].get<float>(), 0.0f, 1.0f);
+            }
+        }
         entries.push_back(entry);
     }
     return true;
@@ -333,6 +346,7 @@ bool load_layout(std::vector<BUTTON> &buttons, const std::string &path, std::str
         button.Button_Color = entry.color;
         button.set_volume(entry.volume);
         button.set_pitch(entry.pitch);
+        button.set_sends(entry.echo, entry.reverb);
         if(!entry.sample.empty() && !button.set_sample(entry.sample)){
             missing++;
         }
