@@ -983,10 +983,16 @@ int main(){
 
             gRenderQuad = false;
             last_redraw = SDL_GetTicks();
-        }
 
-        //Update screen
-        SDL_GL_SwapWindow( gWindow );
+            //Update screen, only with a new frame: after a swap the back buffer
+            //can hold an older one, and showing that again flickers
+            SDL_GL_SwapWindow( gWindow );
+        }
+        else
+        {
+            //Nothing to draw: wait for an event, but not long, for the meters and sounds
+            SDL_WaitEventTimeout( NULL, 5 );
+        }
     }
     if(!(settings == saved_settings)){
         save_settings(settings);
