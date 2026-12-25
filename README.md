@@ -85,7 +85,8 @@ Background:
 The board comes with a picture of metal pipes and wires.  To use your own, open SETTINGS on the Esc
 menu and click Picture (.jpg, .png or .bmp); None leaves it black.  The whole picture
 shows, as big as fits, with black beside it if it's tall or above and below if it's wide.
-Background light sets how bright it is.  backgrounds/make_pipes.py draws the picture that comes with the board.
+Background light sets how bright it is, and Button opacity makes the buttons see-through so more
+of it shows.  backgrounds/make_pipes.py draws the picture that comes with the board.
 
 Text color:
 

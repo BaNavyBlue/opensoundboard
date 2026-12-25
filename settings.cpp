@@ -29,7 +29,7 @@ static auto all(const SETTINGS &s)
 {
     return std::tie(s.latency, s.glow, s.glow_size, s.glow_lag, s.meter_fall,
                     s.reopen_layout, s.show_info, s.master, s.background,
-                    s.background_light, s.limiter, s.ceiling,
+                    s.background_light, s.button_solid, s.limiter, s.ceiling,
                     s.label_color, s.text_color, s.mic_level, s.mic_boost, s.mic_hear, s.mic_input, s.voice,
                     s.last_layout);
 }
@@ -100,6 +100,7 @@ SETTINGS load_settings()
         settings.background = doc["background"].get<std::string>();
     }
     read(doc, "background_light", settings.background_light, 0.0f, 1.0f);
+    read(doc, "button_opacity", settings.button_solid, 0.0f, 1.0f);
     read(doc, "limiter", settings.limiter);
     read(doc, "ceiling", settings.ceiling, -12.0f, 0.0f);
     read(doc, "mic_level", settings.mic_level, -60.0f, 6.0f);
@@ -137,6 +138,7 @@ bool save_settings(const SETTINGS &settings)
     doc["master"] = tidy(settings.master);
     doc["background"] = settings.background;
     doc["background_light"] = tidy(settings.background_light);
+    doc["button_opacity"] = tidy(settings.button_solid);
     doc["limiter"] = settings.limiter;
     doc["ceiling"] = tidy(settings.ceiling);
     doc["mic_level"] = tidy(settings.mic_level);

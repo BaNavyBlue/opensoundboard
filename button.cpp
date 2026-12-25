@@ -60,9 +60,19 @@ void BUTTON::init_button()
 
 void BUTTON::draw_button(/*glm::mat4 position*/){
     draw_back();
-    draw_text();
-    draw_body();
+    if(Solid < 1.0f){
+        // On top of the glass, so the name isn't see-through too
+        draw_body();
+        glDisable(GL_DEPTH_TEST);
+        draw_text();
+        glEnable(GL_DEPTH_TEST);
+    } else {
+        draw_text();
+        draw_body();
+    }
 }
+
+float BUTTON::Solid = 1.0f;
 
 glm::vec3 BUTTON::Label_Color = glm::vec3(0.0f);
 
@@ -121,6 +131,8 @@ void BUTTON::draw_back()
     // note: currently we set the projection matrix each frame, but since the projection matrix rarely changes it's often best practice to set it outside the main loop only once.
     Button_Body->setMat4("projection", projection);
     Button_Body->setInt("inside", 1);
+    // One that's playing still lights up
+    Button_Body->setFloat("solid", playing > 0.0f ? glm::max(Solid, 0.6f) : Solid);
     glBindVertexArray(this->VAO_BACK);
     glDrawArrays(GL_TRIANGLES, 0, 6);
 }    
@@ -146,8 +158,6 @@ void BUTTON::init_text()
 
 void BUTTON::draw_text()
 {
-    float x = 0.0f;
-    float y = 0.0f;
     float z = -0.09f;
 
     float scale = 1.0f;
@@ -166,11 +176,6 @@ void BUTTON::draw_text()
     Button_Text->setMat4("view", view);
     Button_Text->setMat4("projection", projection);
  
-    Button_Text->setVec3("textColor", Label_Color);
-
-    unsigned int char_count = 0;
-    // iterate through all characters
-    int n = 0;
     float str_height = 0.0f;
     float str_width = 0.0f;
 
@@ -187,38 +192,48 @@ void BUTTON::draw_text()
     // Placement appears off center Adding two extra Characters
     str_width += (*Characters)['D'].Size.x * 2;
 
-    for (c = label.begin(); c != label.end(); c++) 
-    {
-        Character ch = (*Characters)[*c];
+    // On a clear button the name gets a thin dark or light edge, so it can be
+    // read over any picture: four passes a pixel off, then the name itself
+    float light = glm::dot(Label_Color, glm::vec3(0.30f, 0.59f, 0.11f));
+    const glm::vec3 edge(light > 0.4f ? 0.0f : 0.85f);
+    const float PIXEL = 0.0097f;    // of the 1280x720 board, in the button's units
+    for(int pass = Solid < 1.0f ? 0 : 4; pass < 5; pass++){
+        float x = pass == 4 ? 0.0f : pass & 1 ? PIXEL : -PIXEL;
+        float y = pass == 4 ? 0.0f : pass & 2 ? PIXEL : -PIXEL;
+        Button_Text->setVec3("textColor", pass == 4 ? Label_Color : edge);
+        for (c = label.begin(); c != label.end(); c++) 
+        {
+            Character ch = (*Characters)[*c];
         
-        float xpos = x + (ch.Bearing.x - (str_width / 2.0f))* scale / (SCREEN_WIDTH / 2.0f);
-        float ypos = y - ((ch.Size.y - ch.Bearing.y) * scale + (str_height / 2.0f)) / (SCREEN_HEIGHT / 2.0f);
+            float xpos = x + (ch.Bearing.x - (str_width / 2.0f))* scale / (SCREEN_WIDTH / 2.0f);
+            float ypos = y - ((ch.Size.y - ch.Bearing.y) * scale + (str_height / 2.0f)) / (SCREEN_HEIGHT / 2.0f);
 
-        float w = (ch.Size.x * scale) / (SCREEN_WIDTH / 2.0f);
-        float h = (ch.Size.y * scale) / (SCREEN_HEIGHT / 2.0f);
+            float w = (ch.Size.x * scale) / (SCREEN_WIDTH / 2.0f);
+            float h = (ch.Size.y * scale) / (SCREEN_HEIGHT / 2.0f);
 
-        float vertices[6][5] = {
-        //  x         y         z        u    v
-            { xpos,     ypos + h, z + press,     0.0, 0.0 },
-            { xpos + w, ypos,     z + press,     1.0, 1.0 },
-            { xpos,     ypos,     z + press,     0.0, 1.0 },
+            float vertices[6][5] = {
+            //  x         y         z        u    v
+                { xpos,     ypos + h, z + press,     0.0, 0.0 },
+                { xpos + w, ypos,     z + press,     1.0, 1.0 },
+                { xpos,     ypos,     z + press,     0.0, 1.0 },
 
-            { xpos,     ypos + h, z + press,     0.0, 0.0 },
-            { xpos + w, ypos + h, z + press,     1.0, 0.0 },
-            { xpos + w, ypos,     z + press,     1.0, 1.0 }
-        };
+                { xpos,     ypos + h, z + press,     0.0, 0.0 },
+                { xpos + w, ypos + h, z + press,     1.0, 0.0 },
+                { xpos + w, ypos,     z + press,     1.0, 1.0 }
+            };
 
-        // render glyph texture over quad
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, ch.TextureID);
-        // update content of VBO memory
-        glBindBuffer(GL_ARRAY_BUFFER, VBOTxt);
-        glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(vertices), vertices); // be sure to use glBufferSubData and not glBufferData
-        glBindVertexArray(VAOTxt);
-        // render quad
-        glDrawArrays(GL_TRIANGLES, 0, 6);
-        // now advance cursors for next glyph (note that advance is number of 1/64 pixels)
-        x += (ch.Advance >> 6) * scale/(SCREEN_WIDTH / 2.0f);
+            // render glyph texture over quad
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, ch.TextureID);
+            // update content of VBO memory
+            glBindBuffer(GL_ARRAY_BUFFER, VBOTxt);
+            glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(vertices), vertices); // be sure to use glBufferSubData and not glBufferData
+            glBindVertexArray(VAOTxt);
+            // render quad
+            glDrawArrays(GL_TRIANGLES, 0, 6);
+            // now advance cursors for next glyph (note that advance is number of 1/64 pixels)
+            x += (ch.Advance >> 6) * scale/(SCREEN_WIDTH / 2.0f);
+        }
     }
     glBindVertexArray(0);
     glBindTexture(GL_TEXTURE_2D, 0);
@@ -310,6 +325,7 @@ void BUTTON::draw_body()
     // render
     // ------
     Button_Body->setInt("inside", 0);
+    Button_Body->setFloat("solid", Solid);
     glBindVertexArray(this->VAO_Body);
     glDrawArrays(GL_TRIANGLES, 0, 54);  
 }

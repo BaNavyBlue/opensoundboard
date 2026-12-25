@@ -422,6 +422,7 @@ int main(){
         master_strip.limiter_on = settings.limiter;
         master_strip.set_text_color(settings.text_color);
         BUTTON::Label_Color = settings.label_color;
+        BUTTON::Solid = settings.button_solid;
         audio_set_limiter(settings.limiter, powf(10.0f, settings.ceiling / 20.0f));
     };
     apply_settings();

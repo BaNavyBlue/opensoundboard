@@ -18,7 +18,7 @@ const glm::vec4 CHOSEN(0.0f, 0.35f, 0.55f, 1.0f);
 
 float row_y(int row)
 {
-    return 82.0f + row * 43;
+    return 76.0f + row * 40;
 }
 
 // Row 0: latency
@@ -31,7 +31,7 @@ Rect latency_rect(int i)
     return { CONTROL_X + i * 78, row_y(0), 72, 36 };
 }
 
-// Rows 1 to 6: sliders
+// Rows 1 to 7: sliders
 struct Slider {
     const char *name;
     float SETTINGS::*value;
@@ -46,21 +46,22 @@ const Slider SLIDERS[] = {
     { "Meter fall speed", &SETTINGS::meter_fall, 6.0f, 60.0f, 1.0f,     1.0f, " dB/s" },
     { "Limiter ceiling",  &SETTINGS::ceiling,  -12.0f, 0.0f, 1.0f,     1.0f, " dB" },
     { "Background light", &SETTINGS::background_light, 0.0f, 1.0f, 0.05f, 100.0f, "%" },
+    { "Button opacity",   &SETTINGS::button_solid, 0.0f, 1.0f, 0.05f, 100.0f, "%" },
 };
-const int SLIDER_COUNT = 6;
+const int SLIDER_COUNT = 7;
 
 Rect slider_rect(int i)
 {
     return { CONTROL_X, row_y(1 + i) + 4, CONTROL_W, 28 };
 }
 
-// Row 7: the background
+// Row 8: the background
 const char *const BACKGROUNDS[] = { "Pipes", "Picture", "None" };
 const int BACKGROUND_COUNT = 3;
 
 Rect background_rect(int i)
 {
-    return { CONTROL_X + i * 104, row_y(7), 98, 36 };
+    return { CONTROL_X + i * 104, row_y(8), 98, 36 };
 }
 
 int background_chosen(const SETTINGS &settings)
@@ -68,7 +69,7 @@ int background_chosen(const SETTINGS &settings)
     return settings.background == BACKGROUND_PIPES ? 0 : settings.background == BACKGROUND_NONE ? 2 : 1;
 }
 
-// Row 8: the text colors
+// Row 9: the text colors
 const struct { const char *name; COLOR_USE use; glm::vec3 SETTINGS::*value; } TEXTS[] = {
     { "Buttons", LABEL_COLOR,      &SETTINGS::label_color },
     { "Board",   BOARD_TEXT_COLOR, &SETTINGS::text_color },
@@ -77,10 +78,10 @@ const int TEXT_COUNT = 2;
 
 Rect text_rect(int i)
 {
-    return { CONTROL_X + i * 156, row_y(8), 150, 36 };
+    return { CONTROL_X + i * 156, row_y(9), 150, 36 };
 }
 
-// Rows 9 to 11: on or off
+// Rows 10 to 12: on or off
 struct Switch { const char *name; bool SETTINGS::*value; };
 const Switch SWITCHES[] = {
     { "Limiter",            &SETTINGS::limiter },
@@ -91,7 +92,7 @@ const int SWITCH_COUNT = 3;
 
 Rect switch_rect(int i)
 {
-    return { CONTROL_X, row_y(9 + i), 100, 36 };
+    return { CONTROL_X, row_y(10 + i), 100, 36 };
 }
 
 } // namespace
@@ -232,13 +233,13 @@ void SETTINGS_BOX::draw(const SETTINGS &settings)
         panel.text(off ? "Off" : std::to_string((int)std::lround(value * s.shown)) + s.unit,
                    VALUE_X, row_y(1 + i) + 25, SCALE);
     }
-    panel.text("Background", LABEL_X, row_y(7) + 25, SCALE);
+    panel.text("Background", LABEL_X, row_y(8) + 25, SCALE);
     for(int i = 0; i < BACKGROUND_COUNT; i++){
         Rect r = background_rect(i);
         panel.framed(r, 2, PANEL_EDGE, background_chosen(settings) == i ? CHOSEN : dark);
         centered(BACKGROUNDS[i], r);
     }
-    panel.text("Text color", LABEL_X, row_y(8) + 25, SCALE);
+    panel.text("Text color", LABEL_X, row_y(9) + 25, SCALE);
     for(int i = 0; i < TEXT_COUNT; i++){
         Rect r = text_rect(i);
         panel.framed(r, 2, PANEL_EDGE, dark);
@@ -248,7 +249,7 @@ void SETTINGS_BOX::draw(const SETTINGS &settings)
     for(int i = 0; i < SWITCH_COUNT; i++){
         Rect r = switch_rect(i);
         bool on = settings.*SWITCHES[i].value;
-        panel.text(SWITCHES[i].name, LABEL_X, row_y(9 + i) + 25, SCALE);
+        panel.text(SWITCHES[i].name, LABEL_X, row_y(10 + i) + 25, SCALE);
         panel.framed(r, 2, PANEL_EDGE, on ? CHOSEN : dark);
         centered(on ? "On" : "Off", r);
     }
