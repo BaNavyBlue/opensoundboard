@@ -1,6 +1,7 @@
 /*
-    The picture behind the board.  It fills the board, with what doesn't fit
-    16:9 cut off evenly, and the mouse's light (mouse_light.h) falls on it.
+    The picture behind the board.  All of it shows, as big as fits, with black
+    beside it (or above and below) if it isn't 16:9, and the mouse's light
+    (mouse_light.h) falls on it.
 */
 
 #ifndef BACKGROUND_H

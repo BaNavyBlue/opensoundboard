@@ -56,8 +56,9 @@ void BACKGROUND::draw(const MOUSE_LIGHT &light, float brightness)
     }
     light.apply(*shader);
     shader->setFloat("brightness", brightness);
-    // The part of the picture that shows
-    float across = SXTN_X_NINE / shape;
+    // The part of the board it covers: all the way up and down if it's narrower
+    // than the board, or all the way across if it's wider
+    float across = shape / SXTN_X_NINE;
     glUniform2f(glGetUniformLocation(shader->ID, "part"), glm::min(across, 1.0f), glm::min(1.0f / across, 1.0f));
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture);
