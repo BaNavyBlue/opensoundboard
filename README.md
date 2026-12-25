@@ -59,6 +59,13 @@ start with settings for talking:
 - Bass, Mid and Treble change the tone.
 - Compress evens out quiet and loud words.  The bar on it shows how much it's turning you down.
 
+Under those, two that change who you sound like.  They work with the voice effects on or off:
+
+- Pitch makes your voice up to an octave higher or lower, in semitones, at the same speed.  It
+  delays the mic by up to 20 ms while it isn't 0.
+- Robot says your words on one note.  Its slider sets the note; the button turns it on and off.
+  With Pitch as well, the robot sounds smaller or bigger.
+
 Master fader and meter:
 
 The strip right of the buttons sets how loud the whole board is.  Drag the fader or roll the mouse wheel

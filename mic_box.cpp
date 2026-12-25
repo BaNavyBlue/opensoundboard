@@ -8,11 +8,12 @@ extern bool gRenderQuad;
 
 namespace {
 
-const Rect BOX   = { 596,  60, 436, 570 };
-const Rect INPUT = { 616, 134, 396,  36 };      // click for the next input
-const Rect HEAR  = { 776, 236, 100,  36 };
-const Rect CLOSE = { 892, 582, 120,  36 };
-const Rect VOICE_ON = { 776, 330, 100, 34 };
+const Rect BOX   = { 596,  20, 436, 660 };
+const Rect INPUT = { 616,  94, 396,  36 };      // click for the next input
+const Rect HEAR  = { 776, 196, 100,  36 };
+const Rect CLOSE = { 892, 632, 120,  36 };
+const Rect VOICE_ON = { 776, 290, 100, 34 };
+const Rect ROBOT_ON = { 616, 592, 90, 28 };     // where its slider's name would be
 const float LABEL_X = 616, SCALE = 0.17f;
 
 struct Slider {
@@ -24,16 +25,18 @@ struct Slider {
 };
 const VOICE START;
 const Slider SLIDERS[] = {
-    { "Boost",      190,   0,  30, 1,     [](SETTINGS &s) -> float & { return s.mic_boost; },     0 },
-    { "Low cut",    378,  20, 300, 5,     [](SETTINGS &s) -> float & { return s.voice.low_cut; }, START.low_cut },
-    { "Noise gate", 412, VOICE_GATE_OFF, -20, 1, [](SETTINGS &s) -> float & { return s.voice.gate; }, START.gate },
-    { "Bass",       446, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.bass; },    0 },
-    { "Mid",        480, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.mid; },     0 },
-    { "Treble",     514, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.treble; },  0 },
-    { "Compress",   548,   0,   1, 0.05f, [](SETTINGS &s) -> float & { return s.voice.squeeze; }, START.squeeze },
+    { "Boost",      150,   0,  30, 1,     [](SETTINGS &s) -> float & { return s.mic_boost; },     0 },
+    { "Low cut",    338,  20, 300, 5,     [](SETTINGS &s) -> float & { return s.voice.low_cut; }, START.low_cut },
+    { "Noise gate", 372, VOICE_GATE_OFF, -20, 1, [](SETTINGS &s) -> float & { return s.voice.gate; }, START.gate },
+    { "Bass",       406, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.bass; },    0 },
+    { "Mid",        440, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.mid; },     0 },
+    { "Treble",     474, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.treble; },  0 },
+    { "Compress",   508,   0,   1, 0.05f, [](SETTINGS &s) -> float & { return s.voice.squeeze; }, START.squeeze },
+    { "Pitch",      556, -12,  12, 1,     [](SETTINGS &s) -> float & { return s.voice.pitch; },   0 },
+    { "",           594,  50, 300, 5,     [](SETTINGS &s) -> float & { return s.voice.robot_note; }, START.robot_note },
 };
 const int SLIDER_COUNT = sizeof(SLIDERS) / sizeof(SLIDERS[0]);
-enum { BOOST, LOW_CUT, GATE, BASS, MID, TREBLE, SQUEEZE };
+enum { BOOST, LOW_CUT, GATE, BASS, MID, TREBLE, SQUEEZE, SEMITONES, ROBOT };
 
 Rect slider_rect(int i)
 {
@@ -43,10 +46,12 @@ Rect slider_rect(int i)
 std::string value_text(int i, float value)
 {
     char text[32];
-    if(i == LOW_CUT){
+    if(i == LOW_CUT || i == ROBOT){
         snprintf(text, sizeof(text), "%.0f Hz", value);
     } else if(i == SQUEEZE){
         snprintf(text, sizeof(text), "%.0f%%", value * 100);
+    } else if(i == SEMITONES){
+        snprintf(text, sizeof(text), value == 0.0f ? "0" : "%+.0f", value);
     } else if(i == GATE){
         snprintf(text, sizeof(text), value <= VOICE_GATE_OFF ? "Off" : "%.0f dB", value);
     } else {
@@ -109,6 +114,8 @@ void MIC_BOX::handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings)
             settings.mic_hear = !settings.mic_hear;
         } else if(PANEL::inside(VOICE_ON, x, y)){
             settings.voice.on = !settings.voice.on;
+        } else if(PANEL::inside(ROBOT_ON, x, y)){
+            settings.voice.robot = !settings.voice.robot;
         }
         for(int i = 0; i < SLIDER_COUNT; i++){
             if(PANEL::inside(slider_rect(i), x, y)){
@@ -154,9 +161,9 @@ void MIC_BOX::draw(const SETTINGS &settings)
         panel.text(s, r.x + (r.w - panel.width(s) * scale) / 2, r.y + r.h / 2 + 41 * scale, scale);
     };
     panel.framed(BOX, 4, PANEL_EDGE, PANEL_BACK);
-    panel.text("Mic", LABEL_X, 94, 0.22f);
+    panel.text("Mic", LABEL_X, 54, 0.22f);
 
-    panel.text(inputs.size() > 1 ? "Input (click for the next one)" : "Input", LABEL_X, 124, 0.13f);
+    panel.text(inputs.size() > 1 ? "Input (click for the next one)" : "Input", LABEL_X, 84, 0.13f);
     panel.framed(INPUT, 2, PANEL_EDGE, DARK);
     centered(inputs.empty() ? "No inputs found" : current, INPUT);
 
@@ -164,7 +171,7 @@ void MIC_BOX::draw(const SETTINGS &settings)
     for(int i = 0; i < SLIDER_COUNT; i++){
         const Slider &s = SLIDERS[i];
         Rect r = slider_rect(i);
-        bool works = i == BOOST || settings.voice.on;
+        bool works = i == BOOST || i == SEMITONES || (i == ROBOT ? settings.voice.robot : settings.voice.on);
         float value = s.value(shown);
         auto place = [&](float v){ return r.x + glm::clamp((v - s.low) / (s.high - s.low), 0.0f, 1.0f) * r.w; };
         // Filled from the end that does nothing, or from the middle
@@ -187,13 +194,16 @@ void MIC_BOX::draw(const SETTINGS &settings)
     panel.text("Hear yourself", LABEL_X, HEAR.y + 25, SCALE);
     panel.framed(HEAR, 2, PANEL_EDGE, settings.mic_hear ? CHOSEN : DARK);
     centered(settings.mic_hear ? "On" : "Off", HEAR);
-    panel.text("Only with headphones:", LABEL_X, 292, 0.12f);
-    panel.text("speakers would feed back into the mic", LABEL_X, 308, 0.12f);
+    panel.text("Only with headphones:", LABEL_X, 252, 0.12f);
+    panel.text("speakers would feed back into the mic", LABEL_X, 268, 0.12f);
 
     panel.text("Voice effects", LABEL_X, VOICE_ON.y + 24, SCALE);
     panel.framed(VOICE_ON, 2, PANEL_EDGE, settings.voice.on ? CHOSEN : DARK);
     centered(settings.voice.on ? "On" : "Off", VOICE_ON);
-    panel.text("Double click a slider to reset it", LABEL_X, 606, 0.12f);
+    panel.text("These two work with voice effects off too", LABEL_X, 548, 0.12f);
+    panel.framed(ROBOT_ON, 2, PANEL_EDGE, settings.voice.robot ? CHOSEN : DARK);
+    centered("Robot", ROBOT_ON);
+    panel.text("Double click a slider to reset it", LABEL_X, 656, 0.12f);
     panel.button(CLOSE, "Close", hover);
     panel.draw();
 }

@@ -116,6 +116,9 @@ SETTINGS load_settings()
     read(doc, "voice_mid", settings.voice.mid, -12.0f, 12.0f);
     read(doc, "voice_treble", settings.voice.treble, -12.0f, 12.0f);
     read(doc, "voice_compressor", settings.voice.squeeze, 0.0f, 1.0f);
+    read(doc, "voice_pitch", settings.voice.pitch, -12.0f, 12.0f);
+    read(doc, "voice_robot", settings.voice.robot);
+    read(doc, "voice_robot_note", settings.voice.robot_note, 50.0f, 300.0f);
     read(doc, "label_color", settings.label_color);
     read(doc, "text_color", settings.text_color);
     if(doc.contains("last_layout") && doc["last_layout"].is_string()){
@@ -152,6 +155,9 @@ bool save_settings(const SETTINGS &settings)
     doc["voice_mid"] = tidy(settings.voice.mid);
     doc["voice_treble"] = tidy(settings.voice.treble);
     doc["voice_compressor"] = tidy(settings.voice.squeeze);
+    doc["voice_pitch"] = tidy(settings.voice.pitch);
+    doc["voice_robot"] = settings.voice.robot;
+    doc["voice_robot_note"] = tidy(settings.voice.robot_note);
     doc["label_color"] = color_text(settings.label_color);
     doc["text_color"] = color_text(settings.text_color);
     doc["last_layout"] = settings.last_layout;

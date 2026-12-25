@@ -22,7 +22,7 @@
 
 struct Sound;
 
-// The mic's effects: see voice.h
+// The mic's effects: see voice.h, and voice_changer.h for the last three
 const float VOICE_GATE_OFF = -80.0f;
 struct VOICE {
     bool on = false;
@@ -30,6 +30,9 @@ struct VOICE {
     float gate = -50.0f;            // dB it opens at, to -20; VOICE_GATE_OFF is always open
     float bass = 0.0f, mid = 0.0f, treble = 0.0f;   // dB, -12 to 12
     float squeeze = 0.5f;           // how much the compressor does, 0 to 1
+    float pitch = 0.0f;             // semitones, -12 to 12; works with on off too
+    bool robot = false;             // so does this
+    float robot_note = 100.0f;      // Hz, 50 to 300
     bool operator==(const VOICE &) const = default;
 };
 

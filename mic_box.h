@@ -1,7 +1,8 @@
 /*
     The box MIC, over the mic's fader, opens: which input the mic is, how much
-    to boost it, whether you hear yourself, and the voice effects (voice.h).  It sits left of the faders,
-    which still work while it's open.  Close, Enter or Esc closes it.
+    to boost it, whether you hear yourself, the voice effects (voice.h), and the
+    pitch and robot (voice_changer.h).  It sits left of the faders, which still
+    work while it's open.  Close, Enter or Esc closes it.
 */
 
 #ifndef MIC_BOX_H

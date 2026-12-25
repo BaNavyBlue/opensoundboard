@@ -14,6 +14,7 @@
 #include "audio.h"
 #include "limiter.h"
 #include "voice.h"
+#include "voice_changer.h"
 
 #include <SDL2/SDL.h>
 #include <jack/jack.h>
@@ -59,7 +60,8 @@ std::atomic<bool> mic_live{false}, mic_hear{false};
 std::atomic<float> mic_boost{1.0f}, mic_level{1.0f};
 std::atomic<bool> voice_on{false};
 std::atomic<float> voice_low_cut{80.0f}, voice_gate{VOICE_GATE_OFF}, voice_bass{0.0f}, voice_mid{0.0f},
-                   voice_treble{0.0f}, voice_squeeze{0.0f};
+                   voice_treble{0.0f}, voice_squeeze{0.0f}, voice_pitch{0.0f}, voice_robot_note{100.0f};
+std::atomic<bool> voice_robot{false};
 std::atomic<float> gate_peak{0.0f}, squeeze_most{0.0f};     // since the main thread last took them
 std::atomic<bool> gate_open{false};
 std::atomic<float> mic_peak{0.0f};
@@ -82,6 +84,7 @@ float master_now = 1.0f;            // where the last block's master gain ended
 float boost_now = 1.0f, mic_now = 0.0f, hear_now = 0.0f;  // the same for the mic, and for hearing it
 std::unique_ptr<LIMITER> limiter, stream_limiter;   // made before the thread starts, once the rate is known
 std::unique_ptr<VOICE_EFFECTS> effects;             // so is this
+std::unique_ptr<VOICE_CHANGER> changer;             // and this
 
 // Reads a sound between its frames, to play it at other speeds.  It weighs the
 // frames around the place with a windowed sinc.  Above speed 1 that gets wider,
@@ -129,6 +132,7 @@ void make_effects()
         limiter.reset(new LIMITER(rate));
         stream_limiter.reset(new LIMITER(rate));
         effects.reset(new VOICE_EFFECTS(rate));
+        changer.reset(new VOICE_CHANGER(rate));
     }
 }
 
@@ -215,14 +219,18 @@ void mix(float *left, float *right, int step, std::size_t frames,
         voice.mid = voice_mid.load();
         voice.treble = voice_treble.load();
         voice.squeeze = voice_squeeze.load();
+        voice.pitch = voice_pitch.load();
+        voice.robot = voice_robot.load();
+        voice.robot_note = voice_robot_note.load();
         effects->set(voice);
+        changer->set(voice);
         float boost_target = mic_boost.load(), boost_slope = (boost_target - boost_now) / frames;
         float level = mic_level.load();
         float mic_target = mic_live.load() ? level : 0.0f, hear_target = mic_hear.load() ? 1.0f : 0.0f;
         float mic_slope = (mic_target - mic_now) / frames, hear_slope = (hear_target - hear_now) / frames;
         float high = 0.0f;
         for(std::size_t i = 0; i < frames; i++){
-            float clean = effects->process(mic[i] * (boost_now + boost_slope * (i + 1)));
+            float clean = changer->process(effects->process(mic[i] * (boost_now + boost_slope * (i + 1))));
             float voice = clean * (mic_now + mic_slope * (i + 1));
             float heard = voice * (hear_now + hear_slope * (i + 1));
             high = std::max(high, std::fabs(clean));
@@ -745,6 +753,9 @@ void audio_set_voice(const VOICE &voice)
     voice_mid = voice.mid;
     voice_treble = voice.treble;
     voice_squeeze = voice.squeeze;
+    voice_pitch = voice.pitch;
+    voice_robot = voice.robot;
+    voice_robot_note = voice.robot_note;
 }
 
 void audio_take_voice(float &level, bool &open, float &squeezed)
