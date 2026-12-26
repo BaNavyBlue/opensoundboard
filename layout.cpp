@@ -1,4 +1,5 @@
 #include "layout.h"
+#include "themes.h"
 
 #include <cmath>
 #include <cstdio>
@@ -12,18 +13,51 @@ using nlohmann::json;
 using nlohmann::ordered_json;
 
 static const char *LAYOUT_FORMAT = "opensoundboard-layout";
-static const int LAYOUT_VERSION = 1;
+static const int LAYOUT_VERSION = 2;
+
+static std::vector<glm::vec3> board_theme;     // empty: rainbow_color()
 
 glm::vec3 default_button_color(int slot)
 {
-    switch(slot % 6){
-        case 0:  return glm::vec3(0.3f, 0.0f, 0.3f); // Purple
-        case 1:  return glm::vec3(0.0f, 0.0f, 0.3f); // Blue
-        case 2:  return glm::vec3(0.0f, 0.3f, 0.3f); // Teal/Cyan
-        case 3:  return glm::vec3(0.0f, 0.3f, 0.0f); // Green
-        case 4:  return glm::vec3(0.3f, 0.3f, 0.0f); // Yellow
-        default: return glm::vec3(0.3f, 0.0f, 0.0f); // Red
+    return board_theme.empty() ? rainbow_color(slot) : board_theme[slot % board_theme.size()];
+}
+
+// As near as a theme file keeps them, half of 1/255
+static bool same_color(const glm::vec3 &a, const glm::vec3 &b)
+{
+    glm::vec3 off = glm::abs(a - b);
+    return off.x < 0.0021f && off.y < 0.0021f && off.z < 0.0021f;
+}
+
+void change_theme(std::vector<BUTTON> &buttons, const std::vector<glm::vec3> &colors)
+{
+    std::vector<int> themed;
+    for(std::size_t i = 0; i < buttons.size(); i++){
+        if(same_color(buttons[i].Button_Color, default_button_color(i))){
+            themed.push_back(i);
+        }
     }
+    board_theme = colors;
+    for(int i : themed){
+        buttons[i].Button_Color = default_button_color(i);
+        buttons[i].init_button();
+    }
+    gRenderQuad = true;
+}
+
+std::vector<glm::vec3> theme_palette(int slot, std::size_t most)
+{
+    std::vector<glm::vec3> palette = { default_button_color(slot) };
+    for(const glm::vec3 &color : board_theme){
+        bool had = false;
+        for(const glm::vec3 &other : palette){
+            had = had || same_color(color, other);
+        }
+        if(!had && palette.size() < most){
+            palette.push_back(color);
+        }
+    }
+    return palette;
 }
 
 std::string default_button_label(int slot)
@@ -142,9 +176,11 @@ bool save_layout(const std::vector<BUTTON> &buttons, const std::string &path, st
         entry["slot"] = i + 1;
         entry["label"] = latin1_to_utf8(button.label);
         entry["sample"] = button.samplePath;
-        entry["color"] = ordered_json::array({ tidy(button.Button_Color.x),
-                                               tidy(button.Button_Color.y),
-                                               tidy(button.Button_Color.z) });
+        if(!same_color(button.Button_Color, default_button_color(i))){
+            entry["color"] = ordered_json::array({ tidy(button.Button_Color.x),
+                                                   tidy(button.Button_Color.y),
+                                                   tidy(button.Button_Color.z) });
+        }
         entry["volume"] = tidy(button.volume);
         entry["pitch"] = button.pitch;
         entry["echo"] = tidy(button.echo);
@@ -214,6 +250,7 @@ static bool read_entries(const json &doc, std::size_t slots, std::vector<LayoutE
         printf("Layout is version %s; this board reads version %d.  Trying anyway.\n",
                doc["version"].dump().c_str(), LAYOUT_VERSION);
     }
+    bool before_themes = !doc.contains("version") || !doc["version"].is_number() || doc["version"].get<double>() < 2;
     if(!doc.contains("buttons") || !doc["buttons"].is_array()){
         problem = "it has no \"buttons\" list";
         return false;
@@ -271,6 +308,9 @@ static bool read_entries(const json &doc, std::size_t slots, std::vector<LayoutE
             }
             for(int c = 0; c < 3; c++){
                 entry.color[c] = glm::clamp(color[c].get<float>(), 0.0f, 1.0f);
+            }
+            if(before_themes && same_color(entry.color, rainbow_color(entry.slot))){
+                entry.color = default_button_color(entry.slot);
             }
         }
         if(item.contains("volume")){

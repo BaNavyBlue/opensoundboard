@@ -7,12 +7,17 @@
 
     {
       "format": "opensoundboard-layout",
-      "version": 1,
+      "version": 2,
       "buttons": [
         {"slot":1,"label":"low.wav","sample":"samples/low.wav","color":[0.3,0.0,0.3],"volume":1.0,"pitch":0,"echo":0.0,"reverb":0.0},
         ...
       ]
     }
+
+    A button in the theme's color (themes.h) has no "color": it takes the one
+    of the theme the board has when it's loaded.  Version 1 files, from before
+    there were themes, have a color for every button; the ones the board gave
+    it then, rainbow_color(), count as the theme's.
 
     Labels are UTF-8 in the file and Latin-1 on the board (the font only has
     Latin-1 glyphs); a character Latin-1 doesn't have loads as '?'.  A sample
@@ -28,8 +33,15 @@
 
 #include "button.h"
 
-// The color a slot starts with: one color per column.
+// The color a slot starts with: the board's theme's.
 glm::vec3 default_button_color(int slot);
+
+// Give the board a theme's colors (themes.h).  Buttons in the old theme's
+// color get the new one's; a button with a color of its own keeps it.
+void change_theme(std::vector<BUTTON> &buttons, const std::vector<glm::vec3> &colors);
+
+// The theme's different colors, no more than most, starting with this slot's.
+std::vector<glm::vec3> theme_palette(int slot, std::size_t most);
 
 // The label an empty slot has: "Unused N".
 std::string default_button_label(int slot);
@@ -37,7 +49,7 @@ std::string default_button_label(int slot);
 // Empty one button: its default label and color, full volume, its own pitch, no echo or reverb, and no sound.
 void clear_button(BUTTON &button, int slot);
 
-// Empty the board: every button gets its "Unused N" label, its column's
+// Empty the board: every button gets its "Unused N" label, the theme's
 // color and no sound.  Stops anything playing.
 void clear_layout(std::vector<BUTTON> &buttons);
 

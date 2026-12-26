@@ -92,9 +92,9 @@ Settings:
 
 SETTINGS on the Esc menu changes the sound delay, the light that follows the mouse, how fast the
 meter falls, whether the board starts with the last layout saved or loaded, and whether the mouse
-position and timer show, and the background.  The sound delay is how many samples are played at a time: fewer is quicker, but if
-the sound crackles pick a bigger number.  These and the master fader are kept in
-~/.config/opensoundboard/settings.json.
+position and timer show, the background and the button theme.  The sound delay is how many samples
+are played at a time: fewer is quicker, but if the sound crackles pick a bigger number.  These and
+the master fader are kept in ~/.config/opensoundboard/settings.json.
 
 Background:
 
@@ -103,6 +103,19 @@ menu and click Picture (.jpg, .png or .bmp); None leaves it black.  The whole pi
 shows, as big as fits, with black beside it if it's tall or above and below if it's wide.
 Background light sets how bright it is, and Button opacity makes the buttons see-through so more
 of it shows.  backgrounds/make_pipes.py draws the picture that comes with the board.
+
+Button themes:
+
+A button theme is a file with a color for every button.  Two come with the board, in the themes
+folder: rainbow.json, which it starts with, and pipes.json, which goes with the picture of the pipes.
+Button theme in SETTINGS shows the one in use: click it to pick another file.
+
+To make your own, color the buttons the way you want them (right click, Color) and click Save... next
+to it.  Save it over the old file to change that theme, or under a new name.  They can also be edited
+by hand: themes.h describes the format.
+
+A button you've given a color of its own keeps it when the theme changes, until you save the board's
+colors as a theme.  To put one back in the theme, pick the first color in its color box.
 
 Text color:
 

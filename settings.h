@@ -10,6 +10,7 @@
 #define SETTINGS_H
 
 #include "audio.h"
+#include "themes.h"
 
 #include <glm/glm.hpp>
 #include <string>
@@ -23,6 +24,7 @@ struct SETTINGS{
     bool reopen_layout = true;  // start with last_layout
     bool show_info = true;      // the mouse's position and the timer
     float master = 0.0f;        // the master fader, in dB
+    std::string theme = THEME_DEFAULT;  // the file with the buttons' colors (themes.h)
     std::string background;     // a picture's full path, or see background.h
     float background_light = 0.5f;  // its brightness, 0 to 1
     float button_solid = 1.0f;  // the buttons' opacity, 0 clear to 1

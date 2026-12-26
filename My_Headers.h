@@ -65,6 +65,8 @@ enum FIELD_TYPE{
     ECHO_SEND,
     REVERB_SEND,
     PICTURE,
+    THEME_LOAD,
+    THEME_SAVE,
     ARROW_UP,
     ARROW_DN,
     NONE

@@ -29,7 +29,9 @@ enum COLOR_USE{
 class COLOR_BOX{
     public:
         COLOR_BOX(Shader *win_shader, Shader *text, std::map<char, Character> *Chars);
-        void open(const std::string &title, glm::vec3 start, COLOR_USE use = BUTTON_COLOR);
+        // For a button, theme has up to 6 colors to offer first
+        void open(const std::string &title, glm::vec3 start, COLOR_USE use = BUTTON_COLOR,
+                  const std::vector<glm::vec3> &theme = {});
         COLOR_USE use() const { return color_use; }
         void close();
         bool is_open() const { return opened; }
@@ -49,9 +51,9 @@ class COLOR_BOX{
         int hover = 0;          // 0 nothing, 1 Confirm, 2 Cancel
         int dragging = -1;      // the slider being dragged: 0 red, 1 green, 2 blue
         bool slide(int x);
-        // How bright the sliders go, the ready-made colors, and where things are
+        std::vector<glm::vec3> presets;     // the ready-made colors, up to 12
+        // How bright the sliders go, and where things are
         float brightest() const;
-        const glm::vec3 *presets() const;
         Rect placed(Rect r) const;
 };
 

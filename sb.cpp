@@ -190,7 +190,6 @@ int main(){
     for(int i = 0; i < 60; i++){
         BUTTON button(&ourShader, &myShader, &Characters);
 
-        // One color per column: purple, blue, teal, green, yellow, red
         button.Button_Color = default_button_color(i);
         if(i % 6 == 0){
             position.x = -5.45f + h_spacing;
@@ -276,6 +275,18 @@ int main(){
     };
     // First, since sounds are loaded at the output's rate
     SETTINGS settings = load_settings();
+    // The button theme, before the layout, whose buttons take its colors
+    auto use_theme = [&](const std::string &path, std::string &message){
+        std::vector<glm::vec3> colors;
+        bool ok = load_theme(path, colors, message);
+        printf("%s\n", message.c_str());
+        if(ok){
+            change_theme(button_vec, colors);
+        }
+        return ok;
+    };
+    std::string theme_message;
+    bool theme_ok = use_theme(settings.theme, theme_message);   // if not, keep the setting, as with the background
     std::string audio_message;
     audio_set_latency(settings.latency, audio_message);
     bool audio_ok = audio_start(audio_message);
@@ -357,6 +368,9 @@ int main(){
         show_status(layout_message, reopened);
     } else {
         show_status(audio_message, audio_ok);
+    }
+    if(!theme_ok){
+        show_status(theme_message, false);
     }
     // Save As suggests the last layout's file, or layouts/layout.json in the
     // folder the board runs from (made if it isn't there); Open starts in that file's folder.
@@ -466,6 +480,11 @@ int main(){
     char cwd_buf[4096];
     // The folder the board runs from, ending in '/'
     const std::string run_folder = std::string(getcwd(cwd_buf, sizeof(cwd_buf)) ? cwd_buf : ".") + "/";
+    // Files under the board's folder get a relative path, so layouts and
+    // settings still work if the folder moves
+    auto relative = [&](const std::string &path){
+        return path.compare(0, run_folder.size(), run_folder) == 0 ? path.substr(run_folder.size()) : path;
+    };
     // Start in the last folder picked from, or else the button's own sound's
     // folder, or else samples/.
     auto sample_start = [&](const BUTTON &button){
@@ -493,7 +512,7 @@ int main(){
                 quit = true;
             }
 
-            //A file dialog (SAVE, LOAD or Sample Select) closed
+            //A file dialog (SAVE, LOAD, Sample Select, or one from the settings box) closed
             if( e.type == file_dialog_event() )
             {
                 FileDialogResult *result = (FileDialogResult*)e.user.data1;
@@ -507,13 +526,7 @@ int main(){
                     std::string path = result->path;
                     std::string name = path.substr( path.find_last_of('/') + 1 );
                     sample_folder = path.substr( 0, path.find_last_of('/') + 1 );
-                    // Sounds under the board's folder get a relative path, so
-                    // layouts still work if the folder moves
-                    if( path.compare( 0, run_folder.size(), run_folder ) == 0 )
-                    {
-                        path = path.substr( run_folder.size() );
-                    }
-                    bool ok = button_vec[sample_slot].choose_sample( path );
+                    bool ok = button_vec[sample_slot].choose_sample( relative( path ) );
                     show_status( ok ? "Button " + std::to_string( sample_slot + 1 ) + " plays " + name
                                     : "Can't load " + name + " as a sound", ok );
                 }
@@ -524,6 +537,37 @@ int main(){
                     if( ok )
                     {
                         settings.background = result->path;
+                    }
+                    show_status( message, ok );
+                }
+                else if( result->chosen && ( result->purpose == THEME_LOAD || result->purpose == THEME_SAVE ) )
+                {
+                    // Without a color that isn't confirmed yet
+                    if( color_box.is_open() && color_box.use() == BUTTON_COLOR )
+                    {
+                        color_button( color_box.original() );
+                        color_box.close();
+                    }
+                    std::string path = relative( result->path ), message, loaded;
+                    bool save = result->purpose == THEME_SAVE, ok = true;
+                    if( save )
+                    {
+                        std::vector<glm::vec3> colors;
+                        for( const BUTTON &button : button_vec )
+                        {
+                            colors.push_back( button.Button_Color );
+                        }
+                        ok = save_theme( path, colors, message );
+                    }
+                    if( ok )
+                    {
+                        // One that was just saved is the board's theme from now on
+                        ok = use_theme( path, loaded );
+                        message = save && ok ? message : loaded;
+                    }
+                    if( ok )
+                    {
+                        settings.theme = path;
                     }
                     show_status( message, ok );
                 }
@@ -623,7 +667,7 @@ int main(){
             if( settings_box.is_open() )
             {
                 int latency = settings.latency;
-                std::string picture = settings.background;
+                std::string picture = settings.background, theme = settings.theme;
                 if( settings_box.handleEvent( &e, x, y, settings ) )
                 {
                     apply_settings();
@@ -637,6 +681,30 @@ int main(){
                         std::string message;
                         bool ok = background.set( settings.background, message );
                         show_status( message, ok );
+                    }
+                    if( settings.theme != theme )
+                    {
+                        std::string message;
+                        bool ok = use_theme( settings.theme, message );
+                        show_status( message, ok );
+                    }
+                }
+                FIELD_TYPE theme_dialog = settings_box.theme_wanted();
+                if( theme_dialog != NONE )
+                {
+                    // Open starts in the theme's folder, and Save suggests the theme
+                    bool save = theme_dialog == THEME_SAVE;
+                    std::string path = settings.theme.empty() ? THEME_DEFAULT : settings.theme;
+                    path = path[0] == '/' ? path : run_folder + path;
+                    if( file_dialog_open() )
+                    {
+                        show_status( "A file dialog is already open", false );
+                    }
+                    else if( !file_dialog_start( theme_dialog, save, save ? "Save the board's colors as a button theme" : "Choose a button theme",
+                                                 save ? path : path.substr( 0, path.find_last_of('/') + 1 ),
+                                                 "Button themes (*.json) | *.json" ) )
+                    {
+                        show_status( "Can't open a file dialog", false );
                     }
                 }
                 COLOR_USE text = settings_box.color_wanted();
@@ -822,7 +890,7 @@ int main(){
                     esc_button = false;
                     esc_window.clear_hover();
                     color_box.open("Color for button " + std::to_string(color_slot + 1),
-                                   button_vec[color_slot].Button_Color);
+                                   button_vec[color_slot].Button_Color, BUTTON_COLOR, theme_palette(color_slot, 6));
                 }
             }
         }

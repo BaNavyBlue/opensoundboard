@@ -21,6 +21,8 @@ class SETTINGS_BOX{
         bool handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings);
         // Was Picture clicked since the last call?  The caller opens the dialog.
         bool picture_wanted();
+        // THEME_LOAD or THEME_SAVE if one was clicked since the last call, or NONE
+        FIELD_TYPE theme_wanted();
         // The text color clicked since the last call, or BUTTON_COLOR for neither.
         // The caller opens the color box.
         COLOR_USE color_wanted();
@@ -28,6 +30,7 @@ class SETTINGS_BOX{
     private:
         PANEL panel;
         bool pick_picture = false;
+        FIELD_TYPE pick_theme = NONE;
         COLOR_USE pick_color = BUTTON_COLOR;
         bool opened = false;
         int hover = 0;          // 0 nothing, 1 Defaults, 2 Close

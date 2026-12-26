@@ -28,7 +28,7 @@ static std::string settings_folder()
 static auto all(const SETTINGS &s)
 {
     return std::tie(s.latency, s.glow, s.glow_size, s.glow_lag, s.meter_fall,
-                    s.reopen_layout, s.show_info, s.master, s.background,
+                    s.reopen_layout, s.show_info, s.master, s.theme, s.background,
                     s.background_light, s.button_solid, s.limiter, s.ceiling,
                     s.label_color, s.text_color, s.mic_level, s.mic_boost, s.mic_hear, s.mic_input, s.voice, s.echo,
                     s.last_layout);
@@ -56,20 +56,9 @@ static void read(const json &doc, const char *name, bool &value)
 // Colors are kept as "#rrggbb"
 static void read(const json &doc, const char *name, glm::vec3 &value)
 {
-    unsigned int r, g, b;
-    char extra;
-    if(doc.contains(name) && doc[name].is_string() &&
-       sscanf(doc[name].get<std::string>().c_str(), "#%2x%2x%2x%c", &r, &g, &b, &extra) == 3){
-        value = glm::vec3(r, g, b) / 255.0f;
+    if(doc.contains(name) && doc[name].is_string()){
+        read_color(doc[name].get<std::string>(), value);
     }
-}
-
-static std::string color_text(const glm::vec3 &color)
-{
-    glm::ivec3 c = glm::round(glm::clamp(color, 0.0f, 1.0f) * 255.0f);
-    char text[32];
-    snprintf(text, sizeof(text), "#%02x%02x%02x", c.r, c.g, c.b);
-    return text;
 }
 
 SETTINGS load_settings()
@@ -96,6 +85,9 @@ SETTINGS load_settings()
     read(doc, "reopen_layout", settings.reopen_layout);
     read(doc, "show_info", settings.show_info);
     read(doc, "master", settings.master, -60.0f, 6.0f);
+    if(doc.contains("theme") && doc["theme"].is_string()){
+        settings.theme = doc["theme"].get<std::string>();
+    }
     if(doc.contains("background") && doc["background"].is_string()){
         settings.background = doc["background"].get<std::string>();
     }
@@ -144,6 +136,7 @@ bool save_settings(const SETTINGS &settings)
     doc["reopen_layout"] = settings.reopen_layout;
     doc["show_info"] = settings.show_info;
     doc["master"] = tidy(settings.master);
+    doc["theme"] = settings.theme;
     doc["background"] = settings.background;
     doc["background_light"] = tidy(settings.background_light);
     doc["button_opacity"] = tidy(settings.button_solid);

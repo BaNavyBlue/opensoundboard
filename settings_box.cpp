@@ -1,5 +1,6 @@
 #include "settings_box.h"
 #include "background.h"
+#include "layout.h"
 #include "viewport.h"
 
 #include <cmath>
@@ -10,15 +11,15 @@ namespace {
 
 // Right of the first two columns, where the glow shows what it looks like,
 // and left of the master strip
-const Rect BOX      = { 420,  20, 600, 640 };
-const Rect DEFAULTS = { 440, 604, 150,  42 };
-const Rect CLOSE    = { 850, 604, 150,  42 };
+const Rect BOX      = { 420,   8, 600, 680 };
+const Rect DEFAULTS = { 440, 634, 150,  42 };
+const Rect CLOSE    = { 850, 634, 150,  42 };
 const float LABEL_X = 442, CONTROL_X = 690, CONTROL_W = 226, VALUE_X = 930;
 const glm::vec4 CHOSEN(0.0f, 0.35f, 0.55f, 1.0f);
 
 float row_y(int row)
 {
-    return 76.0f + row * 40;
+    return 64.0f + row * 40;
 }
 
 // Row 0: latency
@@ -69,7 +70,11 @@ int background_chosen(const SETTINGS &settings)
     return settings.background == BACKGROUND_PIPES ? 0 : settings.background == BACKGROUND_NONE ? 2 : 1;
 }
 
-// Row 9: the text colors
+// Row 9: the button theme, and saving the board's colors as one
+const Rect THEME_FILE  = { CONTROL_X,       row_y(9), 202, 36 };
+const Rect THEME_STORE = { CONTROL_X + 208, row_y(9),  98, 36 };
+
+// Row 10: the text colors
 const struct { const char *name; COLOR_USE use; glm::vec3 SETTINGS::*value; } TEXTS[] = {
     { "Buttons", LABEL_COLOR,      &SETTINGS::label_color },
     { "Board",   BOARD_TEXT_COLOR, &SETTINGS::text_color },
@@ -78,10 +83,10 @@ const int TEXT_COUNT = 2;
 
 Rect text_rect(int i)
 {
-    return { CONTROL_X + i * 156, row_y(9), 150, 36 };
+    return { CONTROL_X + i * 156, row_y(10), 150, 36 };
 }
 
-// Rows 10 to 12: on or off
+// Rows 11 to 13: on or off
 struct Switch { const char *name; bool SETTINGS::*value; };
 const Switch SWITCHES[] = {
     { "Limiter",            &SETTINGS::limiter },
@@ -92,7 +97,7 @@ const int SWITCH_COUNT = 3;
 
 Rect switch_rect(int i)
 {
-    return { CONTROL_X, row_y(10 + i), 100, 36 };
+    return { CONTROL_X, row_y(11 + i), 100, 36 };
 }
 
 } // namespace
@@ -114,6 +119,13 @@ bool SETTINGS_BOX::picture_wanted()
 {
     bool wanted = pick_picture;
     pick_picture = false;
+    return wanted;
+}
+
+FIELD_TYPE SETTINGS_BOX::theme_wanted()
+{
+    FIELD_TYPE wanted = pick_theme;
+    pick_theme = NONE;
     return wanted;
 }
 
@@ -172,6 +184,11 @@ bool SETTINGS_BOX::handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings)
                     }
                 }
             }
+            if(PANEL::inside(THEME_FILE, x, y)){
+                pick_theme = THEME_LOAD;
+            } else if(PANEL::inside(THEME_STORE, x, y)){
+                pick_theme = THEME_SAVE;
+            }
             for(int i = 0; i < TEXT_COUNT; i++){
                 if(PANEL::inside(text_rect(i), x, y)){
                     pick_color = TEXTS[i].use;
@@ -213,7 +230,7 @@ void SETTINGS_BOX::draw(const SETTINGS &settings)
         panel.text(s, r.x + (r.w - panel.width(s) * SCALE) / 2, r.y + r.h / 2 + 41 * SCALE, SCALE);
     };
     panel.framed(BOX, 4, PANEL_EDGE, PANEL_BACK);
-    panel.text("Settings", LABEL_X, 62, 0.22f);
+    panel.text("Settings", LABEL_X, 50, 0.22f);
 
     panel.text("Sound delay (samples)", LABEL_X, row_y(0) + 25, SCALE);
     for(int i = 0; i < LATENCY_COUNT; i++){
@@ -240,7 +257,16 @@ void SETTINGS_BOX::draw(const SETTINGS &settings)
         panel.framed(r, 2, PANEL_EDGE, background_chosen(settings) == i ? CHOSEN : dark);
         centered(BACKGROUNDS[i], r);
     }
-    panel.text("Text color", LABEL_X, row_y(9) + 25, SCALE);
+    panel.text("Button theme", LABEL_X, row_y(9) + 25, SCALE);
+    std::string theme = utf8_to_latin1(theme_name(settings.theme)) + "...";
+    while(theme.size() > 4 && panel.width(theme) * SCALE > THEME_FILE.w - 16){
+        theme.erase(theme.size() - 4, 1);       // too long: the end of the name goes
+    }
+    panel.framed(THEME_FILE, 2, PANEL_EDGE, dark);
+    centered(theme, THEME_FILE);
+    panel.framed(THEME_STORE, 2, PANEL_EDGE, dark);
+    centered("Save...", THEME_STORE);
+    panel.text("Text color", LABEL_X, row_y(10) + 25, SCALE);
     for(int i = 0; i < TEXT_COUNT; i++){
         Rect r = text_rect(i);
         panel.framed(r, 2, PANEL_EDGE, dark);
@@ -250,7 +276,7 @@ void SETTINGS_BOX::draw(const SETTINGS &settings)
     for(int i = 0; i < SWITCH_COUNT; i++){
         Rect r = switch_rect(i);
         bool on = settings.*SWITCHES[i].value;
-        panel.text(SWITCHES[i].name, LABEL_X, row_y(10 + i) + 25, SCALE);
+        panel.text(SWITCHES[i].name, LABEL_X, row_y(11 + i) + 25, SCALE);
         panel.framed(r, 2, PANEL_EDGE, on ? CHOSEN : dark);
         centered(on ? "On" : "Off", r);
     }
