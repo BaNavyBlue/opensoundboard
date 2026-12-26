@@ -15,6 +15,8 @@ using nlohmann::ordered_json;
 static const char *LAYOUT_FORMAT = "opensoundboard-layout";
 static const int LAYOUT_VERSION = 2;
 
+static const char *const PRESS_NAMES[PRESS_MODES] = { "stop", "restart", "carry on", "hold" };
+
 static std::vector<glm::vec3> board_theme;     // empty: rainbow_color()
 
 glm::vec3 default_button_color(int slot)
@@ -150,6 +152,7 @@ void clear_button(BUTTON &button, int slot)
     button.set_volume(1.0f);
     button.set_pitch(0);
     button.set_sends(0.0f, 0.0f);
+    button.set_press_mode(PRESS_STOP);
     button.init_button();
     gRenderQuad = true;
 }
@@ -185,6 +188,7 @@ bool save_layout(const std::vector<BUTTON> &buttons, const std::string &path, st
         entry["pitch"] = button.pitch;
         entry["echo"] = tidy(button.echo);
         entry["reverb"] = tidy(button.reverb);
+        entry["press"] = PRESS_NAMES[button.press_mode];
         // replace: a path that isn't UTF-8 gets U+FFFD instead of an exception
         text += "    " + entry.dump(-1, ' ', false, json::error_handler_t::replace);
         text += (i + 1 < buttons.size()) ? ",\n" : "\n";
@@ -231,6 +235,7 @@ struct LayoutEntry {
     float volume = 1.0f;
     int pitch = 0;
     float echo = 0.0f, reverb = 0.0f;
+    PRESS_MODE press = PRESS_STOP;
 };
 }
 
@@ -336,6 +341,17 @@ static bool read_entries(const json &doc, std::size_t slots, std::vector<LayoutE
                 *value = glm::clamp(item[name].get<float>(), 0.0f, 1.0f);
             }
         }
+        if(item.contains("press")){
+            int mode = 0;
+            while(mode < PRESS_MODES && item["press"] != PRESS_NAMES[mode]){
+                mode++;
+            }
+            if(mode == PRESS_MODES){
+                problem = where + ": press isn't stop, restart, carry on or hold";
+                return false;
+            }
+            entry.press = (PRESS_MODE)mode;
+        }
         entries.push_back(entry);
     }
     return true;
@@ -387,6 +403,7 @@ bool load_layout(std::vector<BUTTON> &buttons, const std::string &path, std::str
         button.set_volume(entry.volume);
         button.set_pitch(entry.pitch);
         button.set_sends(entry.echo, entry.reverb);
+        button.set_press_mode(entry.press);
         if(!entry.sample.empty() && !button.set_sample(entry.sample)){
             missing++;
         }

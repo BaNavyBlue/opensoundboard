@@ -3,8 +3,9 @@
     With small blocks it has a few milliseconds, so it must never wait for
     the main thread: no locks, no allocating, no files, no printing.
 
-    - Plays go to it through a ring buffer.
-    - A sound's gain, speed, sends and "stopped", the master gain, and the
+    - Presses go to it through a ring buffer, and MIDI pads straight from JACK.
+      It tells the main thread about the pads through another.
+    - A sound's gain, speed, sends, press mode and "stopped", the master gain, and the
       limiter's, the echo's and the mic's settings are atomics it reads once a block.
     - It leaves the levels for the meter in atomics.
     - A freed sound is only marked stopped.  The main thread deletes it later,
@@ -19,6 +20,7 @@
 
 #include <SDL2/SDL.h>
 #include <jack/jack.h>
+#include <jack/midiport.h>
 #include <samplerate.h>
 #include <sndfile.h>
 
@@ -29,6 +31,7 @@
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <set>
 #include <vector>
 
 struct Sound {
@@ -36,7 +39,8 @@ struct Sound {
     std::size_t frames = 0;
     std::atomic<float> gain{1.0f}, speed{1.0f}, echo{0.0f}, reverb{0.0f};
     std::atomic<bool> stopped{false};
-    std::atomic<bool> playing{false};   // set by the main thread, cleared by the audio thread
+    std::atomic<int> press{PRESS_STOP};
+    std::atomic<bool> playing{false};   // only the audio thread changes this
 };
 
 namespace {
@@ -52,9 +56,18 @@ int latency = 0;                    // frames, or 0 for the system's choice
 // ---- Shared with the audio thread ----
 
 const unsigned RING_SIZE = 256;     // a power of 2
-Sound *ring[RING_SIZE];
+enum { PRESS, RELEASE, STOP };
+struct Command { int what; Sound *sound; };     // STOP is for every sound
+Command ring[RING_SIZE];
 std::atomic<unsigned> ring_in{0};   // only the main thread changes this
 std::atomic<unsigned> ring_out{0};  // only the audio thread changes this
+const int SLOTS = 60;               // the buttons
+struct Slot { std::atomic<Sound*> sound{NULL}; std::atomic<int> pad{-1}; };
+Slot slots[SLOTS];
+std::atomic<int> stop_pad{-1};
+std::atomic<bool> pad_velocity{false}, pads_only_report{false};
+PAD_HIT hits[RING_SIZE];            // the other way: from the audio thread to the main one
+std::atomic<unsigned> hits_in{0}, hits_out{0};
 std::atomic<unsigned> blocks{0};    // blocks mixed so far
 std::atomic<float> master{1.0f};
 std::atomic<bool> mic_live{false}, mic_hear{false};
@@ -79,8 +92,11 @@ struct Voice {
     Sound *sound;
     double at;                      // the next frame to play; between two if its speed isn't 1
     float gain, speed, echo, reverb;    // where the last block's ended
+    float hit;                      // how hard it was hit, times the sound's gain
+    std::size_t wait;               // frames into its first block to start at
+    bool ending;                    // fading out over the next block
 };
-const int MAX_VOICES = 64;
+const int MAX_VOICES = 128;         // one for each button, and more fading out
 Voice voices[MAX_VOICES];
 int voice_count = 0;
 float master_now = 1.0f;            // where the last block's master gain ended
@@ -156,6 +172,91 @@ void raise_peak(std::atomic<float> &peak, float level)
     }
 }
 
+// ---- Presses, in the audio thread ----
+
+int find_voice(const Sound *sound)
+{
+    for(int v = 0; v < voice_count; v++){
+        if(voices[v].sound == sound && !voices[v].ending){
+            return v;
+        }
+    }
+    return -1;
+}
+
+void end_voice(int v)
+{
+    voices[v].ending = true;
+    voices[v].sound->playing.store(false);
+}
+
+void press_sound(Sound *sound, float hit, std::size_t wait)
+{
+    if(sound->stopped.load()){
+        return;
+    }
+    int v = find_voice(sound), mode = sound->press.load();
+    if(v >= 0 && mode == PRESS_CARRY_ON){
+        return;
+    }
+    if(v >= 0){
+        end_voice(v);
+        if(mode == PRESS_STOP){
+            return;
+        }
+    }
+    if(voice_count < MAX_VOICES){
+        voices[voice_count++] = { sound, 0.0, sound->gain.load() * hit, sound->speed.load(),
+                                  sound->echo.load(), sound->reverb.load(), hit, wait, false };
+        sound->playing.store(true);
+    }
+}
+
+void release_sound(Sound *sound)
+{
+    int v = find_voice(sound);
+    if(v >= 0 && sound->press.load() == PRESS_HOLD){
+        end_voice(v);
+    }
+}
+
+void stop_sounds()
+{
+    for(int v = 0; v < voice_count; v++){
+        if(!voices[v].ending){
+            end_voice(v);
+        }
+    }
+}
+
+// wait is how many frames into the block it was hit
+void hit_pad(const PAD_HIT &hit, std::size_t wait)
+{
+    unsigned in = hits_in.load();
+    if(in - hits_out.load() < RING_SIZE){
+        hits[in % RING_SIZE] = hit;
+        hits_in.store(in + 1);
+    }
+    if(pads_only_report.load()){
+        return;
+    }
+    float hard = hit.value / 127.0f;
+    float gain = pad_velocity.load() ? hard * hard : 1.0f;
+    for(Slot &slot : slots){
+        if(slot.pad.load() == hit.pad){
+            Sound *sound = slot.sound.load();
+            if(sound != NULL && hit.value > 0){
+                press_sound(sound, gain, wait);
+            } else if(sound != NULL){
+                release_sound(sound);
+            }
+        }
+    }
+    if(hit.value > 0 && stop_pad.load() == hit.pad){
+        stop_sounds();
+    }
+}
+
 // Does the work of mix(), below, for at most MOST_FRAMES
 void mix_piece(float *left, float *right, int step, std::size_t frames,
                const float *mic, float *stream_left, float *stream_right)
@@ -171,12 +272,13 @@ void mix_piece(float *left, float *right, int step, std::size_t frames,
     unsigned out = ring_out.load();
     unsigned in = ring_in.load();
     for(; out != in; out++){
-        Sound *sound = ring[out % RING_SIZE];
-        if(voice_count < MAX_VOICES && !sound->stopped.load()){
-            voices[voice_count++] = { sound, 0.0, sound->gain.load(), sound->speed.load(),
-                                      sound->echo.load(), sound->reverb.load() };
+        const Command &command = ring[out % RING_SIZE];
+        if(command.what == STOP){
+            stop_sounds();
+        } else if(command.what == PRESS){
+            press_sound(command.sound, 1.0f, 0);
         } else {
-            sound->playing.store(false);
+            release_sound(command.sound);
         }
     }
     ring_out.store(out);
@@ -186,8 +288,8 @@ void mix_piece(float *left, float *right, int step, std::size_t frames,
         const Sound &sound = *voice.sound;
         // Slide to a new gain (or to silence, when stopped) over the block:
         // a jump would click
-        bool stopped = sound.stopped.load();
-        float target = stopped ? 0.0f : sound.gain.load();
+        bool stopped = sound.stopped.load() || voice.ending;
+        float target = stopped ? 0.0f : sound.gain.load() * voice.hit;
         float slope = (target - voice.gain) / frames;
         float speed_target = sound.speed.load();
         float echo_target = sound.echo.load(), echo_slope = (echo_target - voice.echo) / frames;
@@ -207,16 +309,16 @@ void mix_piece(float *left, float *right, int step, std::size_t frames,
         std::size_t whole = (std::size_t)voice.at;
         if(speed_target == 1.0f && voice.speed == 1.0f && voice.at == whole){
             // As it is
-            std::size_t count = std::min(frames, sound.frames - whole);
+            std::size_t count = std::min(frames - voice.wait, sound.frames - whole);
             const float *from = sound.samples.data() + whole * 2;
             for(std::size_t i = 0; i < count; i++){
-                float gain = voice.gain + slope * (i + 1);
-                add(i, from[i * 2] * gain, from[i * 2 + 1] * gain);
+                float gain = voice.gain + slope * (voice.wait + i + 1);
+                add(voice.wait + i, from[i * 2] * gain, from[i * 2 + 1] * gain);
             }
             voice.at += count;
         } else {
             float speed_slope = (speed_target - voice.speed) / frames;
-            for(std::size_t i = 0; i < frames && voice.at < sound.frames; i++){
+            for(std::size_t i = voice.wait; i < frames && voice.at < sound.frames; i++){
                 float gain = voice.gain + slope * (i + 1);
                 float speed = voice.speed + speed_slope * (i + 1);
                 float l, r;
@@ -229,8 +331,11 @@ void mix_piece(float *left, float *right, int step, std::size_t frames,
         voice.gain = target;
         voice.echo = echo_target;
         voice.reverb = reverb_target;
+        voice.wait = 0;
         if(stopped || voice.at >= sound.frames){
-            voice.sound->playing.store(false);
+            if(!voice.ending){      // else it may be playing again already
+                voice.sound->playing.store(false);
+            }
             voice = voices[--voice_count];
         } else {
             v++;
@@ -339,14 +444,52 @@ void mix_piece(float *left, float *right, int step, std::size_t frames,
     blocks.fetch_add(1);
 }
 
+// A pad hit or let go, from a MIDI message.  Returns false if it isn't one.
+bool read_midi(const unsigned char *message, std::size_t size, PAD_HIT &hit)
+{
+    static bool control_down[128];
+    if(size < 3){
+        return false;
+    }
+    int number = message[1] & 0x7F, value = message[2] & 0x7F;
+    switch(message[0] & 0xF0){
+        case 0x90: hit = { number, value }; return true;    // a note that starts at 0 is one that ends
+        case 0x80: hit = { number, 0 }; return true;
+        case 0xB0:
+            // A button sends its control once as it goes down and once coming
+            // up; a knob sends lots, and only counts when it leaves 0
+            if((value > 0) == control_down[number]){
+                return false;
+            }
+            control_down[number] = value > 0;
+            hit = { 128 + number, value };
+            return true;
+        default: return false;
+    }
+}
+
 // Fill left and right, which are step floats apart, with one block of
 // everything playing: 1 for JACK's separate buffers, 2 for SDL's interleaved
-// one.  With JACK there's also the mic, and the stream's outputs.
+// one.  With JACK there's also the mic, the stream's outputs, and MIDI.
 void mix(float *left, float *right, int step, std::size_t frames,
-         const float *mic = NULL, float *stream_left = NULL, float *stream_right = NULL)
+         const float *mic = NULL, float *stream_left = NULL, float *stream_right = NULL, void *midi = NULL)
 {
+    unsigned events = midi != NULL ? jack_midi_get_event_count(midi) : 0, next = 0;
     for(std::size_t at = 0; at < frames; at += MOST_FRAMES){
         std::size_t count = std::min(frames - at, MOST_FRAMES);
+        jack_midi_event_t event;
+        for(; next < events; next++){
+            if(jack_midi_event_get(&event, midi, next) != 0){
+                continue;
+            }
+            if(event.time >= at + count && at + count < frames){
+                break;      // it's in a later piece
+            }
+            PAD_HIT hit;
+            if(read_midi(event.buffer, event.size, hit)){
+                hit_pad(hit, std::min(event.time > at ? event.time - at : 0, count - 1));
+            }
+        }
         if(stream_left != NULL){
             mix_piece(left + at * step, right + at * step, step, count, mic + at, stream_left + at, stream_right + at);
         } else {
@@ -360,6 +503,9 @@ void mix(float *left, float *right, int step, std::size_t frames,
 jack_client_t *jack = NULL;
 jack_port_t *jack_left = NULL, *jack_right = NULL;
 jack_port_t *jack_mic = NULL, *jack_stream_left = NULL, *jack_stream_right = NULL;
+jack_port_t *jack_midi = NULL;      // NULL if the server won't have it: the board works without
+std::atomic<bool> ports_changed{false};
+std::set<std::string> midi_seen;    // devices connected once already, and still there
 std::atomic<bool> jack_gone{false};
 
 int jack_process(jack_nframes_t frames, void *)
@@ -370,7 +516,8 @@ int jack_process(jack_nframes_t frames, void *)
     float *stream_left = (float*)jack_port_get_buffer(jack_stream_left, frames);
     float *stream_right = (float*)jack_port_get_buffer(jack_stream_right, frames);
     if(left != NULL && right != NULL && mic != NULL && stream_left != NULL && stream_right != NULL && frames > 0){
-        mix(left, right, 1, frames, mic, stream_left, stream_right);
+        mix(left, right, 1, frames, mic, stream_left, stream_right,
+            jack_midi != NULL ? jack_port_get_buffer(jack_midi, frames) : NULL);
     }
     return 0;
 }
@@ -380,16 +527,24 @@ void jack_shutdown(void *)
     jack_gone = true;
 }
 
+void jack_ports(jack_port_id_t, int, void *)
+{
+    ports_changed = true;
+}
+
 void quiet(const char *) {}
 
 // What each port is connected to
 struct Connections {
-    std::vector<std::string> left, right, mic, stream_left, stream_right;
+    std::vector<std::string> left, right, mic, stream_left, stream_right, midi;
 };
 
 std::vector<std::string> connected_to(jack_port_t *port)
 {
     std::vector<std::string> names;
+    if(port == NULL){
+        return names;
+    }
     const char **ports = jack_port_get_connections(port);
     for(const char **p = ports; p != NULL && *p != NULL; p++){
         names.push_back(*p);
@@ -424,6 +579,12 @@ bool start_jack(std::string &message, const Connections *before = NULL)
     jack_gone = false;
     jack_set_process_callback(jack, jack_process, NULL);
     jack_on_shutdown(jack, jack_shutdown, NULL);
+    jack_set_port_registration_callback(jack, jack_ports, NULL);
+    ports_changed = true;       // look at the ones there are
+    if(before == NULL){
+        midi_seen.clear();
+    }
+    jack_midi = jack_port_register(jack, "midi_in", JACK_DEFAULT_MIDI_TYPE, JackPortIsInput | JackPortIsTerminal, 0);
     jack_left = jack_port_register(jack, "out_left", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput | JackPortIsTerminal, 0);
     jack_right = jack_port_register(jack, "out_right", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput | JackPortIsTerminal, 0);
     jack_mic = jack_port_register(jack, "mic_in", JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput | JackPortIsTerminal, 0);
@@ -454,6 +615,9 @@ bool start_jack(std::string &message, const Connections *before = NULL)
         }
         for(const std::string &port : before->stream_right){
             jack_connect(jack, jack_port_name(jack_stream_right), port.c_str());
+        }
+        for(const std::string &port : before->midi){
+            jack_connect(jack, port.c_str(), jack_port_name(jack_midi));
         }
         connected = true;
     } else {
@@ -567,7 +731,7 @@ bool audio_set_latency(int frames, std::string &message)
     bool ok;
     if(jack != NULL && !jack_gone){
         Connections before = { connected_to(jack_left), connected_to(jack_right), connected_to(jack_mic),
-                               connected_to(jack_stream_left), connected_to(jack_stream_right) };
+                               connected_to(jack_stream_left), connected_to(jack_stream_right), connected_to(jack_midi) };
         jack_client_close(jack);
         jack = NULL;
         ok = start_jack(message, &before) || start_sdl(message);
@@ -717,6 +881,11 @@ void sound_free(Sound *sound)
     if(sound == NULL){
         return;
     }
+    for(Slot &slot : slots){
+        if(slot.sound == sound){
+            slot.sound = NULL;      // before the mark: see delete_freed()
+        }
+    }
     sound->stopped = true;
     freed.push_back({ sound, blocks.load() });
 }
@@ -726,15 +895,119 @@ static bool have_output()
     return (jack != NULL && !jack_gone) || device != 0;
 }
 
-void sound_play(Sound *sound)
+static void send(int what, Sound *sound)
 {
     unsigned in = ring_in.load();
     // Full only if the output has stopped taking them
     if(have_output() && in - ring_out.load() < RING_SIZE){
-        sound->playing = true;
-        ring[in % RING_SIZE] = sound;
+        ring[in % RING_SIZE] = { what, sound };
         ring_in.store(in + 1);
     }
+}
+
+void sound_press(Sound *sound)
+{
+    send(PRESS, sound);
+}
+
+void sound_release(Sound *sound)
+{
+    send(RELEASE, sound);
+}
+
+void sound_stop_all()
+{
+    send(STOP, NULL);
+}
+
+void sound_set_press(Sound *sound, PRESS_MODE mode)
+{
+    sound->press = mode;
+}
+
+void audio_set_pad(int slot, Sound *sound, int pad)
+{
+    slots[slot].sound = sound;
+    slots[slot].pad = pad;
+}
+
+void audio_set_pads(int stop, bool velocity, bool only_report)
+{
+    stop_pad = stop;
+    pad_velocity = velocity;
+    pads_only_report = only_report;
+}
+
+bool audio_take_pad(PAD_HIT &hit)
+{
+    unsigned out = hits_out.load();
+    if(out == hits_in.load()){
+        return false;
+    }
+    hit = hits[out % RING_SIZE];
+    hits_out.store(out + 1);
+    return true;
+}
+
+bool audio_has_midi()
+{
+    return jack != NULL && !jack_gone && jack_midi != NULL;
+}
+
+// "Midi-Bridge:Launchpad X: LPX MIDI (capture)", as PipeWire has it, is the
+// Launchpad X.  Other names are the program's, before the colon.
+static std::string device_name(const std::string &port)
+{
+    const std::string bridge = "Midi-Bridge:";
+    std::string name = port.compare(0, bridge.size(), bridge) == 0 ? port.substr(bridge.size()) : port;
+    return name.substr(0, name.find(':'));
+}
+
+static std::string device_names(const std::vector<std::string> &ports)
+{
+    std::string names;
+    std::set<std::string> had;
+    for(const std::string &port : ports){
+        std::string name = device_name(port);
+        if(had.insert(name).second){        // a device can have a few ports
+            names += (names.empty() ? "" : ", ") + name;
+        }
+    }
+    return names;
+}
+
+std::string audio_midi_devices()
+{
+    return audio_has_midi() ? device_names(connected_to(jack_midi)) : "";
+}
+
+bool audio_connect_midi(std::string &names)
+{
+    if(!audio_has_midi() || !ports_changed.exchange(false)){
+        return false;
+    }
+    std::set<std::string> there;
+    std::vector<std::string> connected;
+    const char **ports = jack_get_ports(jack, NULL, JACK_DEFAULT_MIDI_TYPE, JackPortIsPhysical | JackPortIsOutput);
+    for(const char **p = ports; p != NULL && *p != NULL; p++){
+        // Not the system's own, which aren't devices
+        if(strstr(*p, "Midi Through") != NULL || strstr(*p, "bluez_midi.server") != NULL){
+            continue;
+        }
+        there.insert(*p);
+        if(midi_seen.count(*p) == 0){
+            int result = jack_connect(jack, *p, jack_port_name(jack_midi));
+            if(result == 0 || result == EEXIST){
+                connected.push_back(*p);
+            }
+        }
+    }
+    if(ports != NULL){
+        jack_free(ports);
+    }
+    midi_seen = there;
+    names = device_names(connected);
+    return !connected.empty();
 }
 
 void sound_set_gain(Sound *sound, float gain)

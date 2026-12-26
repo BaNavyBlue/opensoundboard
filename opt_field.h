@@ -7,8 +7,8 @@
 
 extern bool gRenderQuad;
 extern bool quit;
-// Set when NEW, SAVE, LOAD, SETTINGS or EFFECTS on the Esc menu, or the name, Sample Select, Color or
-// Remove in a button's window, is clicked, for the main loop to carry out (it sets it back to NONE).
+// Set when NEW, SAVE, LOAD, SETTINGS, EFFECTS or KEYS & MIDI on the Esc menu, or the name, Sample Select,
+// Color, Trigger or Remove in a button's window, is clicked, for the main loop to carry out (it sets it back to NONE).
 extern FIELD_TYPE menu_request;
 
 class OPT_FIELD{
@@ -22,7 +22,7 @@ class OPT_FIELD{
         FIELD_TYPE TYPE = NONE;
         Shader *shader;
         Shader *text_shader;
-        float y_off = 0.2375f;
+        float y_off = 0.2375f;  // how tall the row is
         glm::mat4 model;
         glm::mat4 projection;
         float MOE = 0.0f; // Mouse over Event To change back ground "brightness"

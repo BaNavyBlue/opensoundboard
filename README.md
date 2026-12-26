@@ -67,6 +67,30 @@ On the left are the ones that change who you sound like.  They work with the voi
   With Pitch as well, the robot sounds smaller or bigger.
 - Echo and Reverb set how much of your voice goes to those.
 
+Keys and MIDI pads:
+
+The top four rows of buttons play from the keyboard, in the same places: 1 to 6, Q to Y, A to H and
+Z to N.  With Shift the same keys play the next four rows, and with Ctrl, 1 to 6 and Q to Y play the
+last two.  Space stops everything.  The keys only work while the board has the keyboard.
+
+MIDI pads work whatever program you're in.  They need JACK (see Sound output).  Plug one in and the
+board connects to it; notes 36 to 95 play buttons 1 to 60.  Any other MIDI program can be connected
+to the board's midi_in too.
+
+To change what plays a button, right click it and pick Trigger, click the key or pad there, and press
+the new one.  A key or pad only plays one button, so it's taken from the one it played before.  The
+same box says what pressing a button does if it's playing already:
+
+- Stop it.  Every button starts out like this.
+- Start it over.
+- Carry on, which ignores the press.
+- Hold to play: it plays while you hold it, and stops when you let go.
+
+KEYS & MIDI on the Esc menu has the key and pad that stop everything, shows which MIDI devices are
+connected, and has Harder is louder, for pads that can tell how hard they're hit.  The keys and pads
+are kept with the settings, so they stay the same whichever layout is loaded.  What a press does is
+kept with the layout.
+
 Echo and reverb:
 
 Every button and the mic share one kind of echo and one kind of reverb, and each has its own amount.
@@ -125,7 +149,7 @@ background, which gets a thin dark or light edge so it can be read over any pict
 Layouts:
 
 Press Esc for the menu.  NEW empties the board, SAVE writes the board's labels, sounds,
-colors, volumes, pitches, echo and reverb to a .json file, and LOAD reads one back.  The file has one line per button
+colors, volumes, pitches, echo, reverb and what a press does to a .json file, and LOAD reads one back.  The file has one line per button
 and can be edited by hand; layout.h describes the format.  The dialogs start in the layouts
 folder, which git ignores.
 

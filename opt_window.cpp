@@ -208,7 +208,9 @@ void OPT_WINDOW::draw_window()
         fields[i].draw_field();
         //draw_window_body();
         //printf("%s\n", fields[i].label.c_str());
-        fields[i].draw_text(0.0f, 0.98f - 0.05- fields[i].y_off*fields[i].FIELD_ID, 0.0f, glm::vec3(0.5, 0.5, 0.5));  
+        // In the middle of the row, however tall that is
+        float middle = 0.93f + (0.2375f - fields[i].y_off) / 2 - fields[i].y_off * fields[i].FIELD_ID;
+        fields[i].draw_text(0.0f, middle, 0.0f, glm::vec3(0.5, 0.5, 0.5));
     }
     //printf("fields.size(): %d\n", fields.size());
 }
@@ -216,7 +218,7 @@ void OPT_WINDOW::draw_window()
 void OPT_WINDOW::init_fields()
 {
     if(W_TYPE == ESC_WIN){
-        for(int i = 0; i < 6; i++){
+        for(int i = 0; i < 7; i++){
             OPT_FIELD field(shader, text_shader, 0.0, 0.0, i, Characters, ESC_WIN);
             field.model = model;
             field.projection = projection;
@@ -233,11 +235,14 @@ void OPT_WINDOW::init_fields()
         fields[3].TYPE = SETTINGS_ROW;
         fields[4].label = "EFFECTS";
         fields[4].TYPE = EFFECTS_ROW;
-        fields[5].label = "EXIT";
-        fields[5].TYPE = EXIT;
+        fields[5].label = "KEYS & MIDI";
+        fields[5].TYPE = KEYS_ROW;
+        fields[6].label = "EXIT";
+        fields[6].TYPE = EXIT;
     } else if(W_TYPE == BUTTON_WIN){
-        for(int i = 0; i < 8; i++){
+        for(int i = 0; i < 9; i++){
             OPT_FIELD field(shader, text_shader, 0.0f, 0.0f, i, Characters, BUTTON_WIN);
+            field.y_off = 1.9f / 9;
             field.model = model;
             field.projection = projection;
             switch(i){
@@ -254,22 +259,26 @@ void OPT_WINDOW::init_fields()
                     field.TYPE = COLOR;
                     break;
                 case 3:
+                    field.label = "Trigger";
+                    field.TYPE = TRIGGER;
+                    break;
+                case 4:
                     field.label = "Remove";
                     field.TYPE = REMOVE;
                     break;
-                case 4:
+                case 5:
                     field.TYPE = VOLUME;
                     field.set_level(1.0f);
                     break;
-                case 5:
+                case 6:
                     field.TYPE = PITCH;
                     field.set_semitones(0);
                     break;
-                case 6:
+                case 7:
                     field.TYPE = ECHO_SEND;
                     field.set_level(0.0f);
                     break;
-                case 7:
+                case 8:
                     field.TYPE = REVERB_SEND;
                     field.set_level(0.0f);
                     break;

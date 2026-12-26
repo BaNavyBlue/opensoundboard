@@ -9,7 +9,7 @@
       "format": "opensoundboard-layout",
       "version": 2,
       "buttons": [
-        {"slot":1,"label":"low.wav","sample":"samples/low.wav","color":[0.3,0.0,0.3],"volume":1.0,"pitch":0,"echo":0.0,"reverb":0.0},
+        {"slot":1,"label":"low.wav","sample":"samples/low.wav","color":[0.3,0.0,0.3],"volume":1.0,"pitch":0,"echo":0.0,"reverb":0.0,"press":"stop"},
         ...
       ]
     }
@@ -24,8 +24,10 @@
     path that isn't absolute is relative to the folder the board runs from.
     Volume goes from 0 (silent) to 1 (full), pitch from -12 to 12 semitones, and echo and
     reverb, how much of the sound goes to them, from 0 to 1.
+    Press is what pressing the button does if it's playing already: "stop",
+    "restart", "carry on" or "hold" (it plays while it's held).
     When loading, a slot the file leaves out comes up empty, and a missing
-    label, sample, color, volume, pitch, echo or reverb gets the empty button's.  Unknown keys are ignored.
+    label, sample, color, volume, pitch, echo, reverb or press gets the empty button's.  Unknown keys are ignored.
 */
 
 #ifndef LAYOUT_H
@@ -46,7 +48,7 @@ std::vector<glm::vec3> theme_palette(int slot, std::size_t most);
 // The label an empty slot has: "Unused N".
 std::string default_button_label(int slot);
 
-// Empty one button: its default label and color, full volume, its own pitch, no echo or reverb, and no sound.
+// Empty one button: its default label and color, full volume, its own pitch, no echo or reverb, a press that stops it, and no sound.
 void clear_button(BUTTON &button, int slot);
 
 // Empty the board: every button gets its "Unused N" label, the theme's

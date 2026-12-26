@@ -21,6 +21,7 @@
 #include "settings_box.h"
 #include "mic_box.h"
 #include "effects_box.h"
+#include "trigger_box.h"
 #include "background.h"
 #include "viewport.h"
 //#include "shaderx.h"
@@ -41,7 +42,6 @@ bool init();
 bool initGL();
 
 //Input handler
-void handleKeys( unsigned char key, int x, int y );
 
 //Frees media and shuts down SDL
 void close();
@@ -451,6 +451,20 @@ int main(){
     // EFFECTS on the Esc menu
     EFFECTS_BOX effects_box(&window_shader, &shader, &Characters);
 
+    // Trigger in a button's window, or KEYS & MIDI on the Esc menu
+    TRIGGER_BOX trigger_box(&window_shader, &shader, &Characters);
+    int trigger_slot = -1;      // the button
+    std::map<int, int> keys_down;   // the keys playing something, and its slot
+    auto press_key = [&](const SDL_Event &event){
+        int slot = event.key.repeat ? -1 : settings.triggers.slot_of_key(key_pressed(event.key.keysym));
+        if(slot == STOP_ALL){
+            sound_stop_all();
+        } else if(slot >= 0){
+            keys_down[event.key.keysym.scancode] = slot;
+            button_vec[slot].push();
+        }
+    };
+
     // The picture behind the board
     BACKGROUND background(&background_shader);
     std::string background_message;
@@ -623,6 +637,20 @@ int main(){
                 gRenderQuad = true;
             }
 
+            //Letting go of a button or its key counts whatever is open by now
+            if( e.type == SDL_KEYUP && keys_down.count( e.key.keysym.scancode ) )
+            {
+                button_vec[keys_down[e.key.keysym.scancode]].let_go();
+                keys_down.erase( e.key.keysym.scancode );
+            }
+            else if( e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT )
+            {
+                for( BUTTON &button : button_vec )
+                {
+                    if( button.mouse_down ) button.let_go();
+                }
+            }
+
             //The name box takes all the input while it's open
             if( name_box.is_open() )
             {
@@ -659,6 +687,18 @@ int main(){
                 if( !color_box.is_open() && color_box.use() != BUTTON_COLOR )
                 {
                     settings_box.open();    // back to where it was opened from
+                }
+                continue;
+            }
+
+            //And the box for keys and pads
+            if( trigger_box.is_open() )
+            {
+                bool board = trigger_box.slot() == STOP_ALL;
+                PRESS_MODE mode = board ? PRESS_STOP : button_vec[trigger_slot].press_mode;
+                if( trigger_box.handleEvent( &e, x, y, settings.triggers, mode ) && !board )
+                {
+                    button_vec[trigger_slot].set_press_mode( mode );
                 }
                 continue;
             }
@@ -736,6 +776,7 @@ int main(){
             {
                 if( !effects_box.handleEvent( &e, x, y, settings.echo ) )
                 {
+                    if( e.type == SDL_KEYDOWN && effects_box.is_open() ) press_key( e );
                     for( BUTTON &button : button_vec )
                     {
                         button.handleEvent( &e, x, y );
@@ -821,7 +862,7 @@ int main(){
                         button_vec[button_win_ID].Button_Window->fields[i].handleEvent(&e, x, y);
                     }
                     button_vec[button_win_ID].read_sliders();
-                    // Name, Color, Remove or Sample Select: close the window, and note the button now,
+                    // Name, Color, Trigger, Remove or Sample Select: close the window, and note the button now,
                     // before another event can change button_win_ID
                     if(menu_request == LABEL){
                         name_slot = button_win_ID;
@@ -829,6 +870,10 @@ int main(){
                         close_button_window = true;
                     } else if(menu_request == COLOR){
                         color_slot = button_win_ID;
+                        button_vec[button_win_ID].Button_Window->clear_hover();
+                        close_button_window = true;
+                    } else if(menu_request == TRIGGER){
+                        trigger_slot = button_win_ID;
                         button_vec[button_win_ID].Button_Window->clear_hover();
                         close_button_window = true;
                     } else if(menu_request == REMOVE){
@@ -864,12 +909,10 @@ int main(){
                     esc_window.fields[i].handleEvent(&e, x, y);
                 }
             }
-            //Handle keypress with current mouse position
-            else if( e.type == SDL_TEXTINPUT )
+            //The keys that play buttons
+            else if( e.type == SDL_KEYDOWN && !button_window )
             {
-                
-                getLogicalMouseState( &x, &y );
-                handleKeys( e.text.text[ 0 ], x, y );
+                press_key( e );
             }
             for(int i = 0; i < 60; i++){
                 button_vec[i].handleEvent(&e, x, y);
@@ -891,6 +934,11 @@ int main(){
                     esc_window.clear_hover();
                     color_box.open("Color for button " + std::to_string(color_slot + 1),
                                    button_vec[color_slot].Button_Color, BUTTON_COLOR, theme_palette(color_slot, 6));
+                } else if(menu_request == TRIGGER){
+                    menu_request = NONE;
+                    esc_button = false;
+                    esc_window.clear_hover();
+                    trigger_box.open(trigger_slot, "Button " + std::to_string(trigger_slot + 1) + ": " + button_vec[trigger_slot].label);
                 }
             }
         }
@@ -919,6 +967,11 @@ int main(){
                 button_window = false;
                 button_win_ID = -1;
                 effects_box.open();
+            } else if(request == KEYS_ROW){
+                mic_box.close();
+                button_window = false;
+                button_win_ID = -1;
+                trigger_box.open(STOP_ALL, "Keys and MIDI");
             } else if(request == SAMPLE){
                 if(file_dialog_open()){
                     show_status("A file dialog is already open", false);
@@ -944,6 +997,31 @@ int main(){
         if(audio_update(audio_message, audio_ok)){
             show_status(audio_message, audio_ok);
         }
+
+        // MIDI pads.  The audio thread plays them; here they only show
+        std::string midi_devices;
+        if(audio_connect_midi(midi_devices)){
+            printf("MIDI: connected %s\n", midi_devices.c_str());
+            show_status("MIDI: connected " + midi_devices, true);
+        }
+        PAD_HIT hit;
+        while(audio_take_pad(hit)){
+            if(trigger_box.wants_pad()){
+                if(hit.value > 0){
+                    trigger_box.take_pad(hit.pad, settings.triggers);
+                }
+                continue;
+            }
+            for(int i = 0; i < BUTTON_COUNT; i++){
+                if(settings.triggers.pads[i] == hit.pad){
+                    button_vec[i].show_pushed(hit.value > 0);
+                }
+            }
+        }
+        for(int i = 0; i < BUTTON_COUNT; i++){
+            audio_set_pad(i, button_vec[i].sample, settings.triggers.pads[i]);
+        }
+        audio_set_pads(settings.triggers.pads[STOP_ALL], settings.triggers.velocity, trigger_box.wants_pad());
 
         // The mic.  It's connected the first time it's turned on
         master_strip.has_mic = audio_has_mic();
@@ -976,7 +1054,7 @@ int main(){
             mouse_light.update(175 + (int)(110 * cosf(turn)), 240 + (int)(80 * sinf(turn)), true);
         } else {
             mouse_light.update(x, y, mouse_here && !esc_button && !button_window &&
-                                     !name_box.is_open() && !fader_box.is_open() && !color_box.is_open() && !mic_box.is_open() && !effects_box.is_open());
+                                     !name_box.is_open() && !fader_box.is_open() && !color_box.is_open() && !mic_box.is_open() && !effects_box.is_open() && !trigger_box.is_open());
         }
 
         // Save the settings once they've stopped changing for a second
@@ -1041,6 +1119,9 @@ int main(){
             }
             if(effects_box.is_open()){
                 effects_box.draw(settings.echo);
+            }
+            if(trigger_box.is_open()){
+                trigger_box.draw(settings.triggers, button_vec[trigger_slot >= 0 ? trigger_slot : 0].press_mode, audio_midi_devices(), audio_has_midi());
             }
             // Last: it can be opened with the mic's box open
             if(fader_box.is_open()){
@@ -1181,18 +1262,6 @@ bool initGL()
     
  	
 	return success;
-}
-
-void handleKeys( unsigned char key, int x, int y )
-{
-	//Toggle quad
-	if( key == 'q' )
-	{
-		gRenderQuad = !gRenderQuad;
-	}
-    if(key == SDLK_ESCAPE){
-       esc_button = !esc_button;
-    }
 }
 
 void close()

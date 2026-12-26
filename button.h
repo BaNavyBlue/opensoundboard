@@ -49,6 +49,7 @@ class BUTTON{
         float volume = 1.0f;    // 0 silent to 1 full; change it with set_volume()
         int pitch = 0;          // semitones, -12 to 12; change it with set_pitch()
 
+        PRESS_MODE press_mode = PRESS_STOP; // change it with set_press_mode()
         float echo = 0.0f, reverb = 0.0f;   // how much goes to them, 0 to 1; change them with set_sends()
 
         // Constructor
@@ -58,7 +59,13 @@ class BUTTON{
         void init_button();
         void draw_button(/*glm::mat4 position*/);  
         void handleEvent( SDL_Event* e , int &x, int &y);
-        // Call this every frame: unlights the button when its sound ends
+        // Press the button, by mouse or key, and let it go
+        void push();
+        void let_go();
+        bool mouse_down = false;    // it was the mouse, which hasn't let go yet
+        // Only look pressed, or not: a MIDI pad plays the sound itself (audio.h)
+        void show_pushed(bool pushed);
+        // Call this every frame: lights the button while its sound plays
         void update();
 
         // Put the sound file at path on this button, in place of (and
@@ -79,6 +86,8 @@ class BUTTON{
         // How much of it goes to the echo and the reverb (echo_reverb.h).
         // Works like set_volume.
         void set_sends(float to_echo, float to_reverb);
+        // What a press does if it's playing already.  Works like set_volume.
+        void set_press_mode(PRESS_MODE mode);
         // Put this button's values on its window's sliders, or the sliders'
         // on the button
         void show_sliders();

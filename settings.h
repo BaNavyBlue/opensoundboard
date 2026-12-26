@@ -11,6 +11,7 @@
 
 #include "audio.h"
 #include "themes.h"
+#include "triggers.h"
 
 #include <glm/glm.hpp>
 #include <string>
@@ -39,6 +40,7 @@ struct SETTINGS{
     // Whether the mic is on isn't kept: the board always starts with it muted
     glm::vec3 label_color = glm::vec3(0.0f);    // the names on the buttons
     glm::vec3 text_color = glm::vec3(1.0f);     // the text on the background
+    TRIGGERS triggers;          // the keys and MIDI pads that play the buttons
     std::string last_layout;    // the full path of the last one saved or loaded
 };
 

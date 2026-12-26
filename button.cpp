@@ -346,6 +346,7 @@ bool BUTTON::set_sample(const std::string &path)
     set_volume(volume);     // a new sound starts at full volume
     set_pitch(pitch);       // and at its own pitch
     set_sends(echo, reverb);
+    set_press_mode(press_mode);
     return true;
 }
 
@@ -373,6 +374,38 @@ void BUTTON::set_sends(float to_echo, float to_reverb)
     if(sample != NULL){
         sound_set_sends(sample, echo, reverb);
     }
+}
+
+void BUTTON::set_press_mode(PRESS_MODE mode)
+{
+    press_mode = mode;
+    if(sample != NULL){
+        sound_set_press(sample, mode);
+    }
+}
+
+void BUTTON::push()
+{
+    if(sample != NULL){
+        sound_press(sample);
+    }
+    show_pushed(true);
+}
+
+void BUTTON::let_go()
+{
+    if(sample != NULL){
+        sound_release(sample);
+    }
+    mouse_down = false;
+    show_pushed(false);
+}
+
+void BUTTON::show_pushed(bool pushed)
+{
+    press = pushed ? -0.05f : 0.0f;
+    init_button();
+    gRenderQuad = true;
 }
 
 void BUTTON::show_sliders()
@@ -465,8 +498,9 @@ void BUTTON::clear_sample()
 
 void BUTTON::update()
 {
-    if(playing > 0.0f && (sample == NULL || !sound_playing(sample))){
-        playing = 0.0f;
+    bool now = sample != NULL && sound_playing(sample);
+    if(now != (playing > 0.0f)){
+        playing = now ? 0.3f : 0.0f;
         init_button();
         gRenderQuad = true;
     }
@@ -479,12 +513,6 @@ void BUTTON::handleEvent( SDL_Event* e, int &x, int &y)
 	{
 		//Get mouse position
 		getLogicalMouseState( &x, &y );
-        if(press < 0.0f){
-            press = 0.0f;
-            init_button(); 
-            gRenderQuad = true;
-        }
-
 		//Check if mouse is in button
 		bool inside = true & (!esc_button) & (!button_window);
 
@@ -539,15 +567,8 @@ void BUTTON::handleEvent( SDL_Event* e, int &x, int &y)
 				case SDL_MOUSEBUTTONDOWN:
 	
                 if(e->button.button == SDL_BUTTON_LEFT){
-                    // One that's playing carries on
-                    if(sample != NULL && !sound_playing(sample)){
-                        sound_play(sample);
-                        playing = sound_playing(sample) ? 0.3f : 0.0f;
-                    }
-
-                    press = -0.05f;
-                    init_button();
-                    gRenderQuad = true;
+                    push();
+                    mouse_down = true;
                 }
 
                 if(e->button.button == SDL_BUTTON_RIGHT){

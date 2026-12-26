@@ -7,7 +7,8 @@
     and out_right, connected to the speakers to begin with.  With JACK there
     is also a microphone, mic_in, and the outputs stream_left and
     stream_right, which are for OBS: they have the mic in them, and out_left
-    and out_right don't unless it's asked for.  Otherwise, or if
+    and out_right don't unless it's asked for.  And there's midi_in, for pads:
+    those play in the audio thread, so nothing on the screen can make them late.  Otherwise, or if
     the server goes away, it plays through SDL to the default output.
 
     Call everything here from the main thread.  Nothing here makes the audio
@@ -65,9 +66,21 @@ bool audio_update(std::string &message, bool &ok);
 Sound *sound_load(const std::string &path, std::string &error);
 // Stop the sound if it's playing, and free it.
 void sound_free(Sound *sound);
-void sound_play(Sound *sound);
-// Whether it's still playing: false once its last frame has been mixed, or
-// if there's no output to play it.
+// What pressing a sound does if it's playing already.  Otherwise it always plays.
+enum PRESS_MODE {
+    PRESS_STOP = 0,     // stops it
+    PRESS_RESTART,      // starts it over
+    PRESS_CARRY_ON,     // nothing
+    PRESS_HOLD,         // it only plays while it's held; letting go stops it
+    PRESS_MODES
+};
+void sound_set_press(Sound *sound, PRESS_MODE mode);
+// Press it, and let it go.  They take effect with the next block of sound.
+void sound_press(Sound *sound);
+void sound_release(Sound *sound);
+void sound_stop_all();
+// Whether it's playing: false once its last frame has been mixed or it's been
+// stopped, or if there's no output to play it.
 bool sound_playing(const Sound *sound);
 // 0 silent to 1 full; one that's playing changes right away.
 void sound_set_gain(Sound *sound, float gain);
@@ -79,6 +92,27 @@ void sound_set_speed(Sound *sound, float speed);
 void sound_set_sends(Sound *sound, float echo, float reverb);
 // What the echo and the reverb are like, for the sounds and the mic
 void audio_set_echo(const ECHO_SETTINGS &settings);
+
+// MIDI pads, which only work with JACK.  A pad is a number, as in triggers.h.
+// Which sound, or NULL, and pad each button has; slots from 0 to 59.  Freeing
+// a sound takes it off its slot.
+void audio_set_pad(int slot, Sound *sound, int pad);
+// The pad that stops everything, or -1; whether hitting one harder plays it
+// louder; and whether to only report them, for picking one, and not play.
+void audio_set_pads(int stop_pad, bool velocity, bool only_report);
+struct PAD_HIT {
+    int pad;
+    int value;          // how hard it was hit, 1 to 127, or 0 when it's let go
+};
+// The next hit since the last call, if there is one.
+bool audio_take_pad(PAD_HIT &hit);
+// Connects MIDI devices as they're plugged in: call it regularly.  Returns
+// true if it connected any, with their names.  One that's disconnected by
+// hand stays that way until it's plugged in again.
+bool audio_connect_midi(std::string &names);
+// The names of what's connected now, "" for nothing
+std::string audio_midi_devices();
+bool audio_has_midi();
 
 // The master fader, over everything the board plays: 1 leaves it as it is,
 // 0 is silent.  It can go above 1.

@@ -31,7 +31,7 @@ static auto all(const SETTINGS &s)
                     s.reopen_layout, s.show_info, s.master, s.theme, s.background,
                     s.background_light, s.button_solid, s.limiter, s.ceiling,
                     s.label_color, s.text_color, s.mic_level, s.mic_boost, s.mic_hear, s.mic_input, s.voice, s.echo,
-                    s.last_layout);
+                    s.triggers, s.last_layout);
 }
 
 bool operator==(const SETTINGS &a, const SETTINGS &b)
@@ -59,6 +59,39 @@ static void read(const json &doc, const char *name, glm::vec3 &value)
     if(doc.contains(name) && doc[name].is_string()){
         read_color(doc[name].get<std::string>(), value);
     }
+}
+
+// The keys and pads that aren't the usual ones: {"7": "F5", "stop": ""}
+template<typename Read, typename Set>
+static void read_triggers(const json &doc, const char *name, Read read_one, Set set)
+{
+    if(!doc.contains(name) || !doc[name].is_object()){
+        return;
+    }
+    // Take away first, so one that moved isn't taken from its new place
+    for(bool none : { true, false }){
+        for(const auto &[slot_name, item] : doc[name].items()){
+            int slot = slot_name == "stop" ? STOP_ALL : atoi(slot_name.c_str()) - 1, value;
+            if(slot < 0 || slot > STOP_ALL || (slot == STOP_ALL && slot_name != "stop") || !item.is_string() ||
+               !read_one(item.template get<std::string>(), value)){
+                if(none) printf("Settings: can't use %s \"%s\": %s\n", name, slot_name.c_str(), item.dump().c_str());
+            } else if(item.template get<std::string>().empty() == none){
+                set(slot, value);
+            }
+        }
+    }
+}
+
+template<typename Text>
+static ordered_json write_triggers(const std::array<int, BUTTON_COUNT + 1> &now, const std::array<int, BUTTON_COUNT + 1> &usual, Text text)
+{
+    ordered_json out = ordered_json::object();
+    for(int i = 0; i <= STOP_ALL; i++){
+        if(now[i] != usual[i]){
+            out[i == STOP_ALL ? "stop" : std::to_string(i + 1)] = text(now[i]);
+        }
+    }
+    return out;
 }
 
 SETTINGS load_settings()
@@ -118,6 +151,9 @@ SETTINGS load_settings()
     read(doc, "reverb_time", settings.echo.reverb_time, 0.3f, 6.0f);
     read(doc, "label_color", settings.label_color);
     read(doc, "text_color", settings.text_color);
+    read(doc, "velocity", settings.triggers.velocity);
+    read_triggers(doc, "keys", read_key, [&](int slot, int key){ settings.triggers.set_key(slot, key); });
+    read_triggers(doc, "pads", read_pad, [&](int slot, int pad){ settings.triggers.set_pad(slot, pad); });
     if(doc.contains("last_layout") && doc["last_layout"].is_string()){
         settings.last_layout = doc["last_layout"].get<std::string>();
     }
@@ -163,6 +199,10 @@ bool save_settings(const SETTINGS &settings)
     doc["reverb_time"] = tidy(settings.echo.reverb_time);
     doc["label_color"] = color_text(settings.label_color);
     doc["text_color"] = color_text(settings.text_color);
+    const TRIGGERS usual;
+    doc["velocity"] = settings.triggers.velocity;
+    doc["keys"] = write_triggers(settings.triggers.keys, usual.keys, key_text);
+    doc["pads"] = write_triggers(settings.triggers.pads, usual.pads, pad_text);
     doc["last_layout"] = settings.last_layout;
 
     std::string folder = settings_folder();

@@ -397,8 +397,8 @@ void OPT_FIELD::handleEvent( SDL_Event* e, int &x, int &y )
                 if(e->button.button == SDL_BUTTON_LEFT){
                     if(TYPE == EXIT){
                         quit = true;
-                    } else if(TYPE == NEW || TYPE == SAVE || TYPE == LOAD || TYPE == SETTINGS_ROW || TYPE == EFFECTS_ROW ||
-                              TYPE == LABEL || TYPE == SAMPLE || TYPE == COLOR || TYPE == REMOVE){
+                    } else if(TYPE == NEW || TYPE == SAVE || TYPE == LOAD || TYPE == SETTINGS_ROW || TYPE == EFFECTS_ROW || TYPE == KEYS_ROW ||
+                              TYPE == LABEL || TYPE == SAMPLE || TYPE == COLOR || TYPE == TRIGGER || TYPE == REMOVE){
                         menu_request = TYPE;
                     } else if(TYPE == PITCH && e->button.clicks == 2){
                         // Back to how it was recorded
