@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-extern bool gRenderQuad;
+extern bool needs_redraw;
 
 namespace {
 
@@ -22,7 +22,7 @@ void MOUSE_LIGHT::update(int mouse_x, int mouse_y, bool on)
     fade = glm::clamp(fade + (on ? FADE : -FADE) * seconds, 0.0f, 1.0f);
     glow = fade * brightness;
     if(glow != glow_before){
-        gRenderQuad = true;
+        needs_redraw = true;
     }
     if(!on){
         return;                     // fade out where it is
@@ -39,15 +39,14 @@ void MOUSE_LIGHT::update(int mouse_x, int mouse_y, bool on)
         x += dx * part;
         y += dy * part;
     }
-    gRenderQuad = true;
+    needs_redraw = true;
 }
 
-void MOUSE_LIGHT::apply(Shader &button_shader) const
+void MOUSE_LIGHT::apply(SHADER &shader) const
 {
     // The camera is 1 unit from the board and sees 35 degrees up and down
-    button_shader.use();
-    button_shader.setVec3("light", (x / (SCREEN_WIDTH / 2.0f) - 1.0f) * SXTN_X_NINE * TAN_35DEG,
-                          (1.0f - y / (SCREEN_HEIGHT / 2.0f)) * TAN_35DEG, HEIGHT * size);
-    button_shader.setFloat("glow", glow);
-    button_shader.setFloat("reach", REACH * size);
+    shader.set("light", glm::vec3((x / (SCREEN_WIDTH / 2.0f) - 1.0f) * SXTN_X_NINE * TAN_35DEG,
+                                  (1.0f - y / (SCREEN_HEIGHT / 2.0f)) * TAN_35DEG, HEIGHT * size));
+    shader.set("glow", glow);
+    shader.set("reach", REACH * size);
 }

@@ -1,12 +1,12 @@
 #OBJS specifies which files to compile as part of the project
 MAIN = sb.cpp
-SRC = ./src/glad.c board.cpp font.cpp button.cpp opt_window.cpp opt_field.cpp layout.cpp themes.cpp triggers.cpp trigger_box.cpp file_dialog.cpp text_box.cpp color_box.cpp panel.cpp viewport.cpp audio.cpp master_strip.cpp mouse_light.cpp settings.cpp settings_box.cpp background.cpp limiter.cpp mic_box.cpp voice.cpp voice_changer.cpp echo_reverb.cpp effects_box.cpp
+SRC = ./src/glad.c board.cpp shader.cpp font.cpp triangles.cpp button.cpp opt_window.cpp opt_field.cpp layout.cpp themes.cpp triggers.cpp trigger_box.cpp file_dialog.cpp text_box.cpp color_box.cpp panel.cpp viewport.cpp audio.cpp master_strip.cpp mouse_light.cpp settings.cpp settings_box.cpp background.cpp limiter.cpp mic_box.cpp voice.cpp voice_changer.cpp echo_reverb.cpp effects_box.cpp
 
 # Each source file is compiled to its own object here, so a change only
 # recompiles what uses it
 BUILD = build
 OBJS = $(addprefix $(BUILD)/,$(addsuffix .o,$(notdir $(MAIN) $(SRC))))
-INCL = -I ./include -I ./include/learnopengl -I/usr/include/freetype2
+INCL = -I ./include -I/usr/include/freetype2
 
 #CC specifies which compiler we're using
 CC = g++

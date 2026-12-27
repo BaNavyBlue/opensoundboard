@@ -25,7 +25,7 @@
 
 class MASTER_STRIP{
     public:
-        MASTER_STRIP(Shader *win_shader, Shader *text, std::map<char, Character> *Chars);
+        MASTER_STRIP(SHADER *win_shader, FONT *font);
         // Returns true if the event was for the strip, and nothing else
         // should get it.
         bool handleEvent(SDL_Event *e, int &x, int &y);

@@ -3,6 +3,8 @@
 
 #include "My_Headers.h"
 #include "opt_field.h"
+#include "font.h"
+#include "triangles.h"
 
 
 
@@ -10,12 +12,11 @@ class OPT_WINDOW{
     public:
         // Constructor
         OPT_WINDOW();
-        OPT_WINDOW(Shader *win_shader, Shader *text, std::map<char, Character> *Chars, WINDOW_TYPE TYPE);
+        OPT_WINDOW(SHADER *win_shader, FONT *Font, WINDOW_TYPE TYPE);
         //~OPT_WINDOW();
         WINDOW_TYPE W_TYPE;
-        Shader *shader;
-        Shader *text_shader;
-        std::map<char, Character> *Characters;
+        SHADER *shader;
+        FONT *font;
         glm::mat4 model = glm::mat4(1.0f);
         glm::mat4 projection = glm::mat4(1.0f);
         glm::vec4 TL_Corner = glm::vec4(-0.5f,1.0f, 1.0f, 1.0f);// Base Value
@@ -25,7 +26,7 @@ class OPT_WINDOW{
         std::vector<class OPT_FIELD> fields;
         void draw_window();
         //void init_window();
-        unsigned int VAO;
+        TRIANGLES body;
         void init_fields();
         void handleEvent( SDL_Event* e, int &x, int &y );
         void set_field_values();
@@ -39,7 +40,6 @@ class OPT_WINDOW{
     private:
         void init_window_body();
         void draw_window_body();
-        void init_menu_window_body();
         void init_window_rows();
         void draw_window_rows();
 };

@@ -2,7 +2,7 @@
 #include "layout.h"
 #include "viewport.h"
 
-extern bool gRenderQuad;
+extern bool needs_redraw;
 
 namespace {
 
@@ -24,8 +24,8 @@ Rect mode_rect(int i)
 
 } // namespace
 
-TRIGGER_BOX::TRIGGER_BOX(Shader *win_shader, Shader *text, std::map<char, Character> *Chars)
-    : panel(win_shader, text, Chars)
+TRIGGER_BOX::TRIGGER_BOX(SHADER *win_shader, FONT *font)
+    : panel(win_shader, font)
 {
 }
 
@@ -38,14 +38,14 @@ void TRIGGER_BOX::open(int slot, const std::string &box_title)
     hover = 0;
     sure = false;
     opened = true;
-    gRenderQuad = true;
+    needs_redraw = true;
 }
 
 void TRIGGER_BOX::close()
 {
     opened = false;
     waiting = NOTHING;
-    gRenderQuad = true;
+    needs_redraw = true;
 }
 
 void TRIGGER_BOX::taken(const std::string &what, int from)
@@ -57,7 +57,7 @@ void TRIGGER_BOX::take_pad(int pad, TRIGGERS &triggers)
 {
     waiting = NOTHING;
     taken(pad_shown(pad), triggers.set_pad(for_slot, pad));
-    gRenderQuad = true;
+    needs_redraw = true;
 }
 
 bool TRIGGER_BOX::handleEvent(SDL_Event *e, int &x, int &y, TRIGGERS &triggers, PRESS_MODE &mode)
@@ -69,7 +69,7 @@ bool TRIGGER_BOX::handleEvent(SDL_Event *e, int &x, int &y, TRIGGERS &triggers, 
         int key = key_pressed(e->key);
         if(waiting != NOTHING && sym == SDLK_ESCAPE){
             waiting = NOTHING;
-            gRenderQuad = true;
+            needs_redraw = true;
         } else if(waiting == KEY){
             if(key != 0 && !e->key.repeat){
                 waiting = NOTHING;
@@ -83,7 +83,7 @@ bool TRIGGER_BOX::handleEvent(SDL_Event *e, int &x, int &y, TRIGGERS &triggers, 
         int over = PANEL::inside(DEFAULTS, x, y) ? 1 : PANEL::inside(CLOSE, x, y) ? 2 : 0;
         if(over != hover){
             hover = over;
-            gRenderQuad = true;
+            needs_redraw = true;
         }
         if(e->type == SDL_EVENT_MOUSE_BUTTON_DOWN && e->button.button == SDL_BUTTON_LEFT){
             bool board = for_slot == STOP_ALL, was_sure = sure;
@@ -125,13 +125,13 @@ bool TRIGGER_BOX::handleEvent(SDL_Event *e, int &x, int &y, TRIGGERS &triggers, 
                     mode = (PRESS_MODE)i;
                 }
             }
-            gRenderQuad = true;
+            needs_redraw = true;
         }
     }
     if(triggers == before && mode == mode_before){
         return false;
     }
-    gRenderQuad = true;
+    needs_redraw = true;
     return true;
 }
 

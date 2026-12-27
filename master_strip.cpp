@@ -6,7 +6,7 @@
 #include <cmath>
 #include <cstdlib>
 
-extern bool gRenderQuad;
+extern bool needs_redraw;
 
 namespace {
 
@@ -135,8 +135,8 @@ void draw_cap(PANEL &panel, float middle, float y, bool held, const MOUSE_LIGHT 
 
 } // namespace
 
-MASTER_STRIP::MASTER_STRIP(Shader *win_shader, Shader *text, std::map<char, Character> *Chars)
-    : panel(win_shader, text, Chars)
+MASTER_STRIP::MASTER_STRIP(SHADER *win_shader, FONT *font)
+    : panel(win_shader, font)
 {
     for(Meter &meter : meters){
         meter = { BOTTOM_DB, BOTTOM_DB, 0, false };
@@ -157,7 +157,7 @@ void MASTER_STRIP::set(int which, float db)
     if(which == MASTER){
         audio_set_master(db_to_gain(faders[MASTER]));
     }
-    gRenderQuad = true;
+    needs_redraw = true;
 }
 
 float MASTER_STRIP::mic_gain() const
@@ -169,7 +169,7 @@ void MASTER_STRIP::mute_mic()
 {
     if(live){
         live = false;
-        gRenderQuad = true;
+        needs_redraw = true;
     }
 }
 
@@ -257,7 +257,7 @@ bool MASTER_STRIP::handleEvent(SDL_Event *e, int &x, int &y)
             for(Meter &meter : meters){
                 meter.clipped = false;
             }
-            gRenderQuad = true;
+            needs_redraw = true;
             return true;
         }
         if(PANEL::inside(MIC_TITLE, x, y)){
@@ -266,7 +266,7 @@ bool MASTER_STRIP::handleEvent(SDL_Event *e, int &x, int &y)
         }
         if(PANEL::inside(MIC_BUTTON, x, y)){
             live = has_mic && !live;
-            gRenderQuad = true;
+            needs_redraw = true;
             return true;
         }
         // Before the faders, whose clickable part reaches down over it
@@ -326,7 +326,7 @@ void MASTER_STRIP::update()
 
     float limited = -gain_to_db(audio_take_limiting());
     if(limited > 0.0f || limiting > 0.0f){
-        gRenderQuad = true;
+        needs_redraw = true;
     }
     limiting = glm::max(limited, limiting - fall);
 
@@ -338,7 +338,7 @@ void MASTER_STRIP::update()
         float db = gain_to_db(peaks[i]);
         // Redraw while it moves, and once more when it reaches the bottom
         if(db > BOTTOM_DB || meter.level > BOTTOM_DB || meter.hold > BOTTOM_DB){
-            gRenderQuad = true;
+            needs_redraw = true;
         }
         meter.level = glm::max(db, meter.level - fall);
         if(db >= meter.hold){

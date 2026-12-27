@@ -1,7 +1,7 @@
 #version 330 core
 // The picture behind the board, lit by the light over the mouse (mouse_light.h)
-out vec4 FragColor;
-in vec2 TexCoord;
+out vec4 pixel;
+in vec2 cut;
 in vec2 world;
 
 uniform sampler2D picture;
@@ -16,6 +16,6 @@ void main()
     float away = dot(off, off) / (reach * reach);
     float lit = glow / ((1.0 + away) * (1.0 + away));
     // In proportion to brightness, so a dim picture stays behind the buttons
-    vec3 color = texture(picture, TexCoord).rgb * brightness * (1.0 + 1.2 * lit * vec3(1.0, 0.96, 0.88));
-    FragColor = vec4(color, 1.0);
+    vec3 color = texture(picture, cut).rgb * brightness * (1.0 + 1.2 * lit * vec3(1.0, 0.96, 0.88));
+    pixel = vec4(color, 1.0);
 }

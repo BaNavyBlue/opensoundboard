@@ -28,7 +28,7 @@ enum COLOR_USE{
 
 class COLOR_BOX{
     public:
-        COLOR_BOX(Shader *win_shader, Shader *text, std::map<char, Character> *Chars);
+        COLOR_BOX(SHADER *win_shader, FONT *font);
         // For a button, theme has up to 6 colors to offer first
         void open(const std::string &title, glm::vec3 start, COLOR_USE use = BUTTON_COLOR,
                   const std::vector<glm::vec3> &theme = {});

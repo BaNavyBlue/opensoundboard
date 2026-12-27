@@ -9,9 +9,7 @@ const int VERT_OFFSET = 52;
 const float DEPTH_NEAR = 0.1f;
 const float DEPTH_FAR = 10.0f;
 
-//Render Flag
-bool gRenderQuad = true;
-//Main loop flag
+bool needs_redraw = true;
 bool quit = false;
 bool esc_button = false;
 bool button_window = false;
@@ -26,13 +24,15 @@ static std::string current_folder()
 
 // ---- Setting up ----
 
-BOARD::BOARD(SDL_Window *in_window) : window(in_window), run_folder(current_folder())
+BOARD::BOARD(SDL_Window *in_window, FONT &in_font) : window(in_window), run_folder(current_folder()), font(in_font)
 {
     make_buttons();
     place_esc_window();
     started = last_redraw = SDL_GetTicks();
     start_sound();
-    set_up_shaders();
+    // Clear things let what's behind them through
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     saved_settings = last_settings = settings;
     apply_settings();
@@ -61,7 +61,7 @@ void BOARD::make_buttons()
     printf("h_spacing: %f, v_spacing: %f\n", h_spacing, v_spacing);
 
     for(int i = 0; i < 60; i++){
-        BUTTON button(&ourShader, &myShader, &Characters);
+        BUTTON button(&button_shader, &font);
 
         button.Button_Color = default_button_color(i);
         if(i % 6 == 0){
@@ -79,8 +79,7 @@ void BOARD::make_buttons()
         button.view = glm::mat4(1.0f);
         button.projection = glm::mat4(1.0f);
 
-        // Apply Transformations to Button Shader
-        // (transformations are: scale happens first, then rotation, and then final translation happens; reversed order)
+        // Each button is a fifth of the size it's made at
         button.model = glm::scale(button.model, glm::vec3(0.2f));
         button.model = glm::translate(button.model, glm::vec3(position, 0.0f));
         button.view = glm::lookAt(glm::vec3(0.0, 0.0, 1.0), glm::vec3(0.0, 0.0, 0.0), glm::vec3(0.0, 1.0, 0.0));
@@ -96,7 +95,7 @@ void BOARD::make_buttons()
         button.B_Right.x = (BotR.x + 1.0f)*SCREEN_WIDTH/2.0f;
         button.B_Right.y = (-BotR.y + 1.0f)*SCREEN_HEIGHT / 2.0f;
         button.init_button();
-        button.Button_Window = new OPT_WINDOW(&window_shader, &fieldTextShader, &Characters, BUTTON_WIN);
+        button.Button_Window = new OPT_WINDOW(&flat_shader, &font, BUTTON_WIN);
         button.Button_Window->projection = button.projection;
         button.Button_Window->model = glm::mat4(1.0f);
         button.Button_Window->init_fields();//Field Type should be assigned now
@@ -180,52 +179,6 @@ void BOARD::start_sound()
     }
 }
 
-void BOARD::set_up_shaders()
-{
-    glm::mat4 projectionTTF = glm::ortho(0.0f, (float)SCREEN_WIDTH, 0.0f, (float)SCREEN_HEIGHT);
-    shader.use();
-    glUniformMatrix4fv(glGetUniformLocation(shader.ID, "projection"), 1, GL_FALSE, glm::value_ptr(projectionTTF));
-
-    for(int i = 0; i < 3; i++){
-        printf("ortho proj x: %f y: %f z: %f w: %f\n", projectionTTF[i][0], projectionTTF[i][1], projectionTTF[i][2], projectionTTF[i][3] );
-    }
-
-
-    // projection matrix?
-    glm::mat4 model = glm::mat4(1.0f);
-    for(int i = 0; i < 3; i++){
-        printf("model proj x: %f y: %f z: %f w: %f\n", model[i][0], model[i][1], model[i][2], model[i][3] );
-    }
-
-    // pass projection matrix to shader (note that in this case it could change every frame)
-    glm::mat4 projection = glm::perspective(glm::radians(45.0f), (float)SCREEN_WIDTH / (float)SCREEN_HEIGHT, 0.1f, 100.0f);
-    for(int i = 0; i < 3; i++){
-        printf("pers proj x: %f y: %f z: %f w: %f\n", projection[i][0], projection[i][1], projection[i][2], projection[i][3] );
-    }
-
-    ourShader.setMat4("projection", projection);
-    ourShader.use();
-    glUniformMatrix4fv(glGetUniformLocation(ourShader.ID, "projection"), 1, GL_FALSE, glm::value_ptr(projection));
-
-    // camera/view transformation
-    ourShader.use();
-    glm::mat4 view = glm::mat4(1.0f);
-
-    for(int i = 0; i < 3; i++){
-        printf("view proj x: %f y: %f z: %f w: %f\n", view[i][0], view[i][1], view[i][2], view[i][3] );
-    }
-    ourShader.setMat4("view", view);
-
-    ourShader.use();
-    int modelLoc = glGetUniformLocation(ourShader.ID, "model");
-    glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(model));
-
-    // configure global opengl state
-    // -----------------------------
-    glEnable(GL_DEPTH_TEST);
-    glEnable (GL_BLEND); glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-}
-
 // ---- What the events do ----
 
 void BOARD::show_status(const std::string &message, bool ok)
@@ -233,7 +186,7 @@ void BOARD::show_status(const std::string &message, bool ok)
     status_text = utf8_to_latin1(message);
     status_ok = ok;
     status_until = SDL_GetTicks() + 6000;
-    gRenderQuad = true;
+    needs_redraw = true;
 }
 
 bool BOARD::use_theme(const std::string &path, std::string &message)
@@ -264,18 +217,18 @@ void BOARD::color_button(glm::vec3 color)
 {
     if(color_box.use() == LABEL_COLOR){
         settings.label_color = BUTTON::Label_Color = color;
-        gRenderQuad = true;
+        needs_redraw = true;
         return;
     }
     if(color_box.use() == BOARD_TEXT_COLOR){
         settings.text_color = color;
         master_strip.set_text_color(color);
-        gRenderQuad = true;
+        needs_redraw = true;
         return;
     }
     button_vec[color_slot].Button_Color = color;
     button_vec[color_slot].init_button();
-    gRenderQuad = true;
+    needs_redraw = true;
 }
 
 std::string BOARD::relative(const std::string &path) const
@@ -432,7 +385,7 @@ void BOARD::take_dialog_result(const FileDialogResult &result)
 
 void BOARD::handle_event(SDL_Event &e)
 {
-    //User requests quit
+    //The window was closed
     if( e.type == SDL_EVENT_QUIT )
     {
         quit = true;
@@ -464,7 +417,7 @@ void BOARD::handle_event(SDL_Event &e)
         {
             updateViewport( window );
         }
-        gRenderQuad = true;
+        needs_redraw = true;
     }
 
     //Letting go of a button or its key counts whatever is open by now
@@ -486,10 +439,10 @@ void BOARD::handle_event(SDL_Event &e)
         return;
     }
 
-    //Handle button option window
+    //A button's window
     bool close_window = button_window && button_window_event( e );
 
-    //Handle Escape key for menu
+    //Escape opens and closes the menu
     if(e.type == SDL_EVENT_KEY_DOWN){
         if(e.key.key == SDLK_ESCAPE){
             esc_button = !esc_button;
@@ -706,29 +659,15 @@ void BOARD::settings_box_event(SDL_Event &e)
 bool BOARD::button_window_event(SDL_Event &e)
 {
     bool close_window = false;
+    OPT_WINDOW &shown = *button_vec[button_win_ID].Button_Window;
     //Dragging a slider: the window stays open wherever the mouse goes
-    if( OPT_FIELD *slider = button_vec[button_win_ID].Button_Window->dragged() )
+    if( OPT_FIELD *slider = shown.dragged() )
     {
         slider->handleEvent( &e, x, y );
         button_vec[button_win_ID].read_sliders();
     }
-    //Mouse is left of the button
-    else if( x < button_vec[button_win_ID].Button_Window->S_COORD_TL.x )
-    {
-        button_window = false;
-    }
-    //Mouse is right of the button
-    else if( x > button_vec[button_win_ID].Button_Window->S_COORD_BR.x )
-    {
-        button_window = false;
-    }
-    //Mouse above the button
-    else if( y < button_vec[button_win_ID].Button_Window->S_COORD_TL.y )
-    {
-        button_window = false;
-    }
-    //Mouse below the button
-    else if( y > button_vec[button_win_ID].Button_Window->S_COORD_BR.y )
+    //It closes once the mouse is off it
+    else if( !in_box( x, y, shown.S_COORD_TL, shown.S_COORD_BR ) )
     {
         button_window = false;
     }
@@ -804,7 +743,7 @@ void BOARD::take_menu_request()
     // Close the menu, to show the board (and the dialog)
     esc_button = false;
     esc_window.clear_hover();
-    gRenderQuad = true;
+    needs_redraw = true;
     if(request == NEW){
         clear_layout(button_vec);
         button_window = false;
@@ -851,45 +790,50 @@ void BOARD::take_menu_request()
 
 void BOARD::run()
 {
-    //While application is running
-    while( !quit )
-    {
-        //Handle events on queue
-        SDL_Event e;
-        while( SDL_PollEvent( &e ) )
-        {
-            handle_event( e );
+    while(!quit){
+        SDL_Event event;
+        while(SDL_PollEvent(&event)){
+            handle_event(event);
         }
-
         // NEW, SAVE or LOAD (Esc menu) or Sample Select (button window) was clicked
         if(menu_request != NONE){
             take_menu_request();
         }
-
+        listen_for_text();
         update();
 
-        //Render quad
-        if(gRenderQuad)
-        {
+        if(needs_redraw){
             draw();
-            gRenderQuad = false;
+            needs_redraw = false;
             last_redraw = SDL_GetTicks();
-
-            //Update screen, only with a new frame: after a swap the back buffer
-            //can hold an older one, and showing that again flickers
-            SDL_GL_SwapWindow( window );
-        }
-        else
-        {
-            //Nothing to draw: wait for an event, but not long, for the meters and sounds
-            SDL_WaitEventTimeout( NULL, 5 );
+            // Only with a new frame: after a swap the back buffer can hold an
+            // older one, and showing that again flickers
+            SDL_GL_SwapWindow(window);
+        } else {
+            // Wait for an event, but not long, for the meters and sounds
+            SDL_WaitEventTimeout(NULL, 5);
         }
     }
     if(!(settings == saved_settings)){
         save_settings(settings);
     }
-    //Close a layout dialog left open
+    // One that was left open
     file_dialog_close();
+}
+
+// Typed text only while there's a box to type it in.  The rest of the time the
+// keys play buttons, and with text on, holding one down can open the system's
+// menu of accents (on a Mac) instead.
+void BOARD::listen_for_text()
+{
+    const bool wanted = name_box.is_open() || fader_box.is_open();
+    if(wanted == typing_on){
+        return;
+    }
+    typing_on = wanted;
+    if(!(wanted ? SDL_StartTextInput(window) : SDL_StopTextInput(window))){
+        printf("Can't turn typing %s: %s\n", wanted ? "on" : "off", SDL_GetError());
+    }
 }
 
 void BOARD::update()
@@ -912,7 +856,7 @@ void BOARD::update()
 
     // At least 20 times a second, for the timer and the message at the bottom
     if(SDL_GetTicks() >= last_redraw + 50){
-        gRenderQuad = true;
+        needs_redraw = true;
     }
 }
 
@@ -1001,11 +945,11 @@ void BOARD::draw()
 {
     //Set Back Ground Color and Clear set depth buffer bit
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); // also clear the depth buffer now!
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glEnable(GL_DEPTH_TEST);
 
     background.draw(mouse_light, settings.background_light);
-    mouse_light.apply(ourShader);
+    mouse_light.apply(button_shader);
     for(int i = 0; i < 60; i++){
         button_vec[i].draw_button();
     }
@@ -1043,18 +987,17 @@ void BOARD::draw()
     if(fader_box.is_open()){
         fader_box.draw();
     }
-    ourShader.use();
 
     char mouse_info[256];
 
     sprintf(mouse_info, "x-pos: %d y-pos: %d", x, y);
 
-    if(settings.show_info) RenderOutlined(&shader, mouse_info, 25.0f, 25.0f, 0.25f, settings.text_color);
+    if(settings.show_info) font.draw_outlined(mouse_info, 25.0f, 25.0f, 0.25f, settings.text_color);
     char time_str[256];
     unsigned elapsed = SDL_GetTicks() - started;
     sprintf(time_str, "Time Elapsed:\n %u:%02u::%02u", elapsed / 60000, elapsed / 1000 % 60, elapsed / 10 % 100);
-    if(settings.show_info) RenderOutlined(&shader, time_str, 1080.0f, 14.0f, 0.125f, settings.text_color);
+    if(settings.show_info) font.draw_outlined(time_str, 1080.0f, 14.0f, 0.125f, settings.text_color);
     if(!status_text.empty() && SDL_GetTicks() < status_until){
-        RenderOutlined(&shader, status_text, 400.0f, 14.0f, 0.15f, status_ok ? settings.text_color : glm::vec3(1.0f, 0.5f, 0.3f));
+        font.draw_outlined(status_text, 400.0f, 14.0f, 0.15f, status_ok ? settings.text_color : glm::vec3(1.0f, 0.5f, 0.3f));
     }
 }

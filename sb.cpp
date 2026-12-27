@@ -1,177 +1,118 @@
 /*
     This is where it all ends.
 
+    And starts: main() makes the window, with OpenGL in it, and runs the board
+    (board.h) there.
 */
 
 #include "board.h"
 #include "font.h"
-#include <cerrno>
-#define STB_IMAGE_IMPLEMENTATION
-#include <stb_image.h>
-#include <SDL3/SDL_main.h>
 #include "viewport.h"
 
-//Starts up SDL window
-bool init();
+#include <cerrno>
+#include <SDL3/SDL_main.h>
+#define STB_IMAGE_IMPLEMENTATION
+#include <stb_image.h>
 
-//Initializes OGL rendering.
-bool initGL();
-
-//Frees media and shuts down SDL
-void close();
-
-//The Window We be doing the doo
-SDL_Window* gWindow = NULL;
-
-//OpenGL context
-SDL_GLContext gContext;
-
-int main( int, char *[] ){
-
-    // The shaders, font and sounds are found from the folder the board runs
-    // in, so make that the one the program is in, wherever it's started from
-    const char *program_folder = SDL_GetBasePath();
-    if(program_folder != NULL){
-        if(access((std::string(program_folder) + "shaders").c_str(), R_OK) == 0 && chdir(program_folder) != 0){
-            printf("Can't go to %s: %s\n", program_folder, strerror(errno));
-        }
+// The shaders, font and sounds are found from the folder the board runs in,
+// so make that the one the program is in, wherever it's started from
+static void go_to_program_folder()
+{
+    const char *folder = SDL_GetBasePath();
+    if(folder == NULL || access((std::string(folder) + "shaders").c_str(), R_OK) != 0){
+        return;
     }
+    if(chdir(folder) != 0){
+        printf("Can't go to %s: %s\n", folder, strerror(errno));
+    }
+}
 
-    //Start up SDL and create window
-    if( !init() )
-    {
-        printf( "Failed to initialize!\n" );
-        close();
+// The window we be doing the doo in, and its OpenGL context
+class WINDOW{
+    public:
+        ~WINDOW();
+        // Prints why and returns false if it can't
+        bool open();
+        SDL_Window *window = NULL;
+    private:
+        SDL_GLContext context = NULL;
+};
+
+bool WINDOW::open()
+{
+    // The shaders are written for 3.3.  Macs only have it without the parts
+    // that were on their way out, which is what forward compatible means.
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+
+    // The board scales to whatever size this ends up (viewport.h)
+    int width, height;
+    defaultWindowSize(&width, &height);
+    printf("Requested window size: %dx%d\n", width, height);
+    window = SDL_CreateWindow("Open Sound Board", width, height,
+                              SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    if(window == NULL){
+        printf("Can't open a window: %s\n", SDL_GetError());
+        return false;
+    }
+    SDL_SetWindowMinimumSize(window, SCREEN_WIDTH / 4, SCREEN_HEIGHT / 4);
+
+    context = SDL_GL_CreateContext(window);
+    if(context == NULL){
+        printf("Can't start OpenGL 3.3: %s\n", SDL_GetError());
+        return false;
+    }
+    if(!gladLoadGLLoader((GLADloadproc)SDL_GL_GetProcAddress)){
+        printf("Can't find OpenGL's functions in the driver\n");
+        return false;
+    }
+    // New frames wait for the screen to be ready for one.  It works without.
+    if(!SDL_GL_SetSwapInterval(1)){
+        printf("No vsync: %s\n", SDL_GetError());
+    }
+    updateViewport(window);
+    return true;
+}
+
+WINDOW::~WINDOW()
+{
+    if(context != NULL){
+        SDL_GL_DestroyContext(context);
+    }
+    if(window != NULL){
+        SDL_DestroyWindow(window);
+    }
+}
+
+// Everything in here is gone, in the opposite order, before SDL is
+static bool run_board()
+{
+    WINDOW window;
+    if(!window.open()){
+        return false;
+    }
+    FONT font;
+    if(!font.load("fonts/LiberationSans-Regular.ttf", 128)){
+        return false;
+    }
+    BOARD board(window.window, font);
+    board.run();
+    return true;
+}
+
+int main(int, char *[])
+{
+    go_to_program_folder();
+    // What the desktop's volume mixer calls it
+    SDL_SetAppMetadata("Open Sound Board", NULL, NULL);
+    if(!SDL_Init(SDL_INIT_VIDEO)){
+        printf("Can't start SDL: %s\n", SDL_GetError());
         return 1;
     }
-
-    //Enable text input
-    SDL_StartTextInput( gWindow );
-
-    if( !load_font() )
-    {
-        close();
-        return 1;
-    }
-    {
-        //Gone before the GL context is
-        BOARD board( gWindow );
-        board.run();
-    }
-
-    //Disable text input
-    SDL_StopTextInput( gWindow );
-
-    //Free resources and close SDL
-    close();
-
-    return 0;
-}
-
-bool init()
-{
-	//Initialization flag
-	bool success = true;
-
-	//What the desktop's volume mixer calls it
-	SDL_SetAppMetadata( "Open Sound Board", NULL, NULL );
-
-	//Initialize SDL
-	if( !SDL_Init( SDL_INIT_VIDEO ) )
-	{
-		printf( "SDL could not initialize! SDL Error: %s\n", SDL_GetError() );
-		success = false;
-	}
-	else
-	{
-		//Use OpenGL 3.1 core
-		SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, 3 );
-		SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, 1 );
-		SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE );
-
-		//Create window, sized for the display's pixel density and resizable;
-		//the scene scales to whatever size it ends up (see viewport.h)
-		int winW, winH;
-		defaultWindowSize( &winW, &winH );
-		printf( "Requested window size: %dx%d\n", winW, winH );
-		gWindow = SDL_CreateWindow( "Open Sound Board", winW, winH,
-		                            SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY );
-		if( gWindow == NULL )
-		{
-			printf( "Window could not be created! SDL Error: %s\n", SDL_GetError() );
-			success = false;
-		}
-		else
-		{
-			SDL_SetWindowMinimumSize( gWindow, SCREEN_WIDTH / 4, SCREEN_HEIGHT / 4 );
-
-			//Create context
-			gContext = SDL_GL_CreateContext( gWindow );
-			if( gContext == NULL )
-			{
-				printf( "OpenGL context could not be created! SDL Error: %s\n", SDL_GetError() );
-				success = false;
-			}
-			else
-			{
-				//Initialize GLEW
-				//glewExperimental = GL_TRUE; 
-				//GLenum glewError = glewInit();
-				//if( glewError != GLEW_OK )
-				//{
-				//	printf( "Error initializing GLEW! %s\n", glewGetErrorString( glewError ) );
-				//}
-
-                // glad: load all OpenGL function pointers
-                // ---------------------------------------
-                if (!gladLoadGLLoader((GLADloadproc)SDL_GL_GetProcAddress))
-                {
-                    std::cout << "Failed to initialize GLAD" << std::endl;
-                    return false;
-                }
-
-                //Fit the scene to the window
-                updateViewport( gWindow );
-
-				//Use Vsync
-				if( !SDL_GL_SetSwapInterval( 1 ) )
-				{
-					printf( "Warning: Unable to set VSync! SDL Error: %s\n", SDL_GetError() );
-				}
-
-				//Initialize OpenGL
-				if( !initGL() )
-				{
-					printf( "Unable to initialize OpenGL!\n" );
-					success = false;
-				}
-
-			}
-		}
-	}
-
-	return success;
-}
-
-bool initGL()
-{
-	//Success flag
-	bool success = true;
-
-    
- 	
-	return success;
-}
-
-void close()
-{
-	//Stop the sound before SDL goes
-	audio_stop();
-
-
-	//Destroy window	
-	SDL_DestroyWindow( gWindow );
-	gWindow = NULL;
-	//Quit SDL subsystems
-	SDL_Quit();
+    bool ran = run_board();
+    audio_stop();   // while there's still an SDL
+    SDL_Quit();
+    return ran ? 0 : 1;
 }

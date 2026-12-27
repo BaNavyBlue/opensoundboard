@@ -1,22 +1,9 @@
 #include "panel.h"
 
-#include "font.h"
-
-void RenderOutlined(Shader *shader, const std::string &text, float x, float y, float scale, glm::vec3 color)
-{
-    float light = glm::dot(color, glm::vec3(0.30f, 0.59f, 0.11f));
-    glm::vec3 edge(light > 0.4f ? 0.0f : 0.85f);
-    for(int i = 0; i < 4; i++){
-        RenderText(shader, text, x + (i & 1 ? 1.0f : -1.0f), y + (i & 2 ? 1.0f : -1.0f), scale, edge);
-    }
-    RenderText(shader, text, x, y, scale, color);
-}
-
-PANEL::PANEL(Shader *win_shader, Shader *text, std::map<char, Character> *Chars)
+PANEL::PANEL(SHADER *win_shader, FONT *Font)
 {
     shader = win_shader;
-    text_shader = text;
-    Characters = Chars;
+    font = Font;
 }
 
 bool PANEL::inside(const Rect &r, int x, int y)
@@ -71,43 +58,21 @@ void PANEL::text(const std::string &s, float x, float y, float scale)
 
 unsigned int PANEL::width(const std::string &s) const
 {
-    unsigned int total = 0;
-    for(char c : s){
-        auto it = Characters->find(c);
-        if(it != Characters->end()){
-            total += it->second.Advance >> 6;
-        }
-    }
-    return total;
+    return font->width(s);
 }
 
 void PANEL::draw()
 {
-    if(VAO == 0){
-        glGenVertexArrays(1, &VAO);
-        glGenBuffers(1, &VBO);
-        glBindVertexArray(VAO);
-        glBindBuffer(GL_ARRAY_BUFFER, VBO);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 7 * sizeof(float), (void*)0);
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, 7 * sizeof(float), (void*)(3 * sizeof(float)));
-        glEnableVertexAttribArray(1);
-    }
-    shader->use();
-    shader->setMat4("model", glm::mat4(1.0f));
-    shader->setMat4("projection", glm::ortho(0.0f, (float)SCREEN_WIDTH, 0.0f, (float)SCREEN_HEIGHT));
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(), GL_DYNAMIC_DRAW);
-    glDrawArrays(GL_TRIANGLES, 0, vertices.size() / 7);
-    glBindVertexArray(0);
+    shader->set("place", glm::ortho(0.0f, (float)SCREEN_WIDTH, 0.0f, (float)SCREEN_HEIGHT));
+    shapes.load(vertices.data(), vertices.size());
+    shapes.draw();
     vertices.clear();
 
     for(const Line &line : lines){
         if(outlined){
-            RenderOutlined(text_shader, line.s, line.x, SCREEN_HEIGHT - line.y, line.scale, text_color);
+            font->draw_outlined(line.s, line.x, SCREEN_HEIGHT - line.y, line.scale, text_color);
         } else {
-            RenderText(text_shader, line.s, line.x, SCREEN_HEIGHT - line.y, line.scale, text_color);
+            font->draw(line.s, line.x, SCREEN_HEIGHT - line.y, line.scale, text_color);
         }
     }
     lines.clear();

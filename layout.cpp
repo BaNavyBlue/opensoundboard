@@ -44,7 +44,7 @@ void change_theme(std::vector<BUTTON> &buttons, const std::vector<glm::vec3> &co
         buttons[i].Button_Color = default_button_color(i);
         buttons[i].init_button();
     }
-    gRenderQuad = true;
+    needs_redraw = true;
 }
 
 std::vector<glm::vec3> theme_palette(int slot, std::size_t most)
@@ -154,7 +154,7 @@ void clear_button(BUTTON &button, int slot)
     button.set_sends(0.0f, 0.0f);
     button.set_press_mode(PRESS_STOP);
     button.init_button();
-    gRenderQuad = true;
+    needs_redraw = true;
 }
 
 void clear_layout(std::vector<BUTTON> &buttons)
@@ -409,7 +409,7 @@ bool load_layout(std::vector<BUTTON> &buttons, const std::string &path, std::str
         }
         button.init_button();
     }
-    gRenderQuad = true;
+    needs_redraw = true;
 
     message = "Loaded " + name;
     if(missing == 1){

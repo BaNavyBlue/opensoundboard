@@ -15,16 +15,12 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
-#include <shader.h>
 #include <map>
 #include <vector>
 #include <string>
 #include <filesystem>
 #include <stdlib.h>
 #include <algorithm>
-#include <ft2build.h>
-#include FT_FREETYPE_H 
-#include FT_GLYPH_H
 
 #define TAN_35DEG 0.70020753820969f
 #define SXTN_X_NINE 1.7777777777778f
@@ -36,12 +32,11 @@ struct point{
     int y;
 };
 
-struct Character {
-    unsigned int TextureID;  // ID handle of the glyph texture
-    glm::ivec2   Size;       // Size of glyph
-    glm::ivec2   Bearing;    // Offset from baseline to left/top of glyph
-    unsigned int Advance;    // Offset to advance to next glyph
-};
+// Whether a point is in a box, edges and all
+inline bool in_box(int x, int y, point top_left, point bottom_right)
+{
+    return x >= top_left.x && x <= bottom_right.x && y >= top_left.y && y <= bottom_right.y;
+}
 
 enum WINDOW_TYPE{
     ESC_WIN = 0,
@@ -74,7 +69,7 @@ enum FIELD_TYPE{
     NONE
 };
 
-//Screen dims
+// The board is laid out in these units, whatever size the window is (viewport.h)
 const int SCREEN_WIDTH = 1280;
 const int SCREEN_HEIGHT = 720;
 

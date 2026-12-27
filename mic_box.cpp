@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
-extern bool gRenderQuad;
+extern bool needs_redraw;
 
 namespace {
 
@@ -68,8 +68,8 @@ const glm::vec4 CHOSEN(0.0f, 0.35f, 0.55f, 1.0f), DARK(0.15f, 0.15f, 0.15f, 1.0f
 
 } // namespace
 
-MIC_BOX::MIC_BOX(Shader *win_shader, Shader *text, std::map<char, Character> *Chars)
-    : panel(win_shader, text, Chars)
+MIC_BOX::MIC_BOX(SHADER *win_shader, FONT *font)
+    : panel(win_shader, font)
 {
 }
 
@@ -82,13 +82,13 @@ void MIC_BOX::open(const std::vector<std::string> &names, const std::string &in_
     hover = false;
     gate_level = -100.0f;
     squeezed = 0.0f;
-    gRenderQuad = true;
+    needs_redraw = true;
 }
 
 void MIC_BOX::close()
 {
     opened = false;
-    gRenderQuad = true;
+    needs_redraw = true;
 }
 
 void MIC_BOX::handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings)
@@ -104,7 +104,7 @@ void MIC_BOX::handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings)
         return;
     }
     getLogicalMouseState(&x, &y);
-    gRenderQuad = true;
+    needs_redraw = true;
     hover = PANEL::inside(CLOSE, x, y);
     if(e->type == SDL_EVENT_MOUSE_BUTTON_DOWN && e->button.button == SDL_BUTTON_LEFT){
         if(hover){
@@ -152,7 +152,7 @@ void MIC_BOX::update()
     if(opened){
         gate_level = std::max(level > 0.0f ? 20.0f * std::log10(level) : -100.0f, std::max(gate_level - fall, -100.0f));
         squeezed = std::max(down, squeezed - fall);
-        gRenderQuad = true;
+        needs_redraw = true;
     }
 }
 

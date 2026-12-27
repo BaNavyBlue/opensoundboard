@@ -3,7 +3,7 @@
 
 #include <cmath>
 
-extern bool gRenderQuad;
+extern bool needs_redraw;
 
 namespace {
 
@@ -47,8 +47,8 @@ std::string value_text(int i, float value)
 
 } // namespace
 
-EFFECTS_BOX::EFFECTS_BOX(Shader *win_shader, Shader *text, std::map<char, Character> *Chars)
-    : panel(win_shader, text, Chars)
+EFFECTS_BOX::EFFECTS_BOX(SHADER *win_shader, FONT *font)
+    : panel(win_shader, font)
 {
 }
 
@@ -57,7 +57,7 @@ void EFFECTS_BOX::open()
     opened = true;
     hover = 0;
     dragging = -1;
-    gRenderQuad = true;
+    needs_redraw = true;
 }
 
 bool EFFECTS_BOX::handleEvent(SDL_Event *e, int &x, int &y, ECHO_SETTINGS &settings)
@@ -68,7 +68,7 @@ bool EFFECTS_BOX::handleEvent(SDL_Event *e, int &x, int &y, ECHO_SETTINGS &setti
         close = key == SDLK_ESCAPE || key == SDLK_RETURN || key == SDLK_KP_ENTER;
     } else if(e->type == SDL_EVENT_MOUSE_MOTION || e->type == SDL_EVENT_MOUSE_BUTTON_DOWN || e->type == SDL_EVENT_MOUSE_BUTTON_UP){
         getLogicalMouseState(&x, &y);
-        gRenderQuad = true;
+        needs_redraw = true;
         bool left = e->type != SDL_EVENT_MOUSE_MOTION && e->button.button == SDL_BUTTON_LEFT;
         hover = PANEL::inside(DEFAULTS, x, y) ? 1 : PANEL::inside(CLOSE, x, y) ? 2 : 0;
         if(dragging < 0 && !PANEL::inside(BOX, x, y)){
@@ -102,7 +102,7 @@ bool EFFECTS_BOX::handleEvent(SDL_Event *e, int &x, int &y, ECHO_SETTINGS &setti
     }
     if(close){
         opened = false;
-        gRenderQuad = true;
+        needs_redraw = true;
     }
     return true;
 }

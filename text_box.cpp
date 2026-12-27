@@ -2,7 +2,7 @@
 #include "layout.h"
 #include "viewport.h"
 
-extern bool gRenderQuad;
+extern bool needs_redraw;
 
 namespace {
 
@@ -16,8 +16,8 @@ const float TEXT_SCALE = 0.42f;
 
 } // namespace
 
-TEXT_BOX::TEXT_BOX(Shader *win_shader, Shader *text, std::map<char, Character> *Chars)
-    : panel(win_shader, text, Chars)
+TEXT_BOX::TEXT_BOX(SHADER *win_shader, FONT *font)
+    : panel(win_shader, font)
 {
 }
 
@@ -36,7 +36,7 @@ void TEXT_BOX::open(const std::string &box_title, const std::string &start, unsi
 void TEXT_BOX::edited()
 {
     caret_time = SDL_GetTicks();
-    gRenderQuad = true;
+    needs_redraw = true;
 }
 
 void TEXT_BOX::insert(const std::string &latin1)
@@ -143,7 +143,7 @@ TEXT_BOX_RESULT TEXT_BOX::handleEvent(SDL_Event *e, int &x, int &y)
         int over = PANEL::inside(CONFIRM, x, y) ? 1 : PANEL::inside(CANCEL, x, y) ? 2 : 0;
         if(over != hover){
             hover = over;
-            gRenderQuad = true;
+            needs_redraw = true;
         }
         if(e->type == SDL_EVENT_MOUSE_BUTTON_DOWN && e->button.button == SDL_BUTTON_LEFT){
             if(over == 1){
@@ -165,7 +165,7 @@ TEXT_BOX_RESULT TEXT_BOX::handleEvent(SDL_Event *e, int &x, int &y)
     }
     if(result != BOX_EDITING){
         opened = false;
-        gRenderQuad = true;
+        needs_redraw = true;
     }
     return result;
 }

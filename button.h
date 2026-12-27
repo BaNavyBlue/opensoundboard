@@ -3,6 +3,8 @@
 #include "My_Headers.h"
 #include "opt_window.h"
 #include "audio.h"
+#include "font.h"
+#include "triangles.h"
 
 
 class BUTTON;
@@ -10,8 +12,8 @@ class BUTTON;
 // The widest label that fits across a button's face, in font pixels
 const unsigned int LABEL_WIDTH = 780;
 
-//Render Flag
-extern bool gRenderQuad;
+// Set when something on the board looks different: it's drawn again next frame
+extern bool needs_redraw;
 extern bool button_window;
 extern bool esc_button;
 extern int button_win_ID;
@@ -21,8 +23,8 @@ class BUTTON{
         
         std::string label = "Default";
         std::string samplePath;
-        Shader *Button_Body;
-        Shader *Button_Text;
+        SHADER *Button_Body;
+        FONT *font;
         glm::mat4 model;
         glm::mat4 view;
         glm::mat4 projection;
@@ -39,10 +41,7 @@ class BUTTON{
         float ring = 0.0f;
         float press = 0.0f;
         float playing = 0.0f;
-        // GL objects, made on first use (0 = not made yet) and reused after that
-        unsigned int VAO_Body = 0, VBO_Body = 0, VAO_BACK = 0, VBO_BACK = 0, VAOTxt = 0, VBOTxt = 0;
-        std::vector<unsigned int> VAOVect;
-        std::map<char, Character> *Characters;
+        TRIANGLES Back, Body;
         OPT_WINDOW *Button_Window;
         bool prev_visit = false;
         int ID;
@@ -54,11 +53,11 @@ class BUTTON{
 
         // Constructor
         BUTTON();
-        BUTTON(Shader *Body, Shader *Text, std::map<char, Character> *Font_Map);
+        BUTTON(SHADER *Body, FONT *Font);
         
         void init_button();
         void draw_button(/*glm::mat4 position*/);  
-        void handleEvent( SDL_Event* e , int &x, int &y);
+        void handleEvent(SDL_Event *e, int &x, int &y);
         // Press the button, by mouse or key, and let it go
         void push();
         void let_go();
@@ -96,11 +95,12 @@ class BUTTON{
         void clear_sample();
 
     private:
+        void open_window(int x, int y);
+        void place();
         void draw_back();
         void draw_text();
         void draw_body();
         void init_back();
-        void init_text();
         void init_body();
     
 };

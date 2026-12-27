@@ -13,7 +13,7 @@
 
 class MIC_BOX{
     public:
-        MIC_BOX(Shader *win_shader, Shader *text, std::map<char, Character> *Chars);
+        MIC_BOX(SHADER *win_shader, FONT *font);
         // inputs are the names of the inputs there are, and current the one in use
         void open(const std::vector<std::string> &inputs, const std::string &current);
         void close();

@@ -13,7 +13,7 @@
 
 class SETTINGS_BOX{
     public:
-        SETTINGS_BOX(Shader *win_shader, Shader *text, std::map<char, Character> *Chars);
+        SETTINGS_BOX(SHADER *win_shader, FONT *font);
         void open();
         bool is_open() const { return opened; }
         // Give every key and mouse event here while the box is open.

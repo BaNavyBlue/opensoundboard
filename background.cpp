@@ -2,7 +2,7 @@
 
 #include <stb_image.h>          // built in sb.cpp
 
-BACKGROUND::BACKGROUND(Shader *background_shader)
+BACKGROUND::BACKGROUND(SHADER *background_shader)
 {
     shader = background_shader;
 }
@@ -55,11 +55,11 @@ void BACKGROUND::draw(const MOUSE_LIGHT &light, float brightness)
         glGenVertexArrays(1, &VAO);     // empty: the shader makes the corners
     }
     light.apply(*shader);
-    shader->setFloat("brightness", brightness);
+    shader->set("brightness", brightness);
     // The part of the board it covers: all the way up and down if it's narrower
     // than the board, or all the way across if it's wider
     float across = shape / SXTN_X_NINE;
-    glUniform2f(glGetUniformLocation(shader->ID, "part"), glm::min(across, 1.0f), glm::min(1.0f / across, 1.0f));
+    shader->set("part", glm::vec2(glm::min(across, 1.0f), glm::min(1.0f / across, 1.0f)));
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture);
     glBindVertexArray(VAO);

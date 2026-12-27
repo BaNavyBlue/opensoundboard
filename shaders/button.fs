@@ -1,7 +1,7 @@
 #version 330 core
 // The buttons, lit by a small light that floats over the mouse (mouse_light.h)
-out vec4 FragColor;
-in vec4 ourColor;
+out vec4 pixel;
+in vec4 color;
 in vec3 world;
 
 uniform vec3 light;     // where the light is
@@ -14,7 +14,7 @@ const vec3 LIGHT_COLOR = vec3(1.0, 0.96, 0.88); // a little warm
 
 void main()
 {
-    FragColor = ourColor;
+    pixel = color;
     // Every surface is flat, so its slope gives the direction it faces
     vec3 normal = normalize(cross(dFdx(world), dFdy(world)));
     if(normal.z < 0.0){
@@ -22,7 +22,7 @@ void main()
     }
     bool bevel = normal.z > 0.3 && normal.z < 0.97;
     if(!bevel){
-        FragColor.a *= solid;   // the bevel stays, to show where the button is
+        pixel.a *= solid;   // the bevel stays, to show where the button is
     }
     if(glow <= 0.0){
         return;
@@ -33,7 +33,7 @@ void main()
 
     if(inside == 1){
         // Light inside the button brings out its own color
-        FragColor.rgb += ourColor.rgb * lit * 0.9;
+        pixel.rgb += color.rgb * lit * 0.9;
         return;
     }
     if(normal.z < 0.3){
@@ -46,7 +46,7 @@ void main()
     float k = min(lit * (bevel ? 0.85 * pow(shine, 24.0) : 0.38 * pow(shine, 30.0)), 1.0);
 
     // Lay it over the clear surface, as a layer k opaque
-    float alpha = max(k + FragColor.a * (1.0 - k), 0.001);
-    vec3 color = mix(LIGHT_COLOR, clamp(ourColor.rgb * 2.0, 0.0, 1.0), 0.2);
-    FragColor = vec4((color * k + ourColor.rgb * FragColor.a * (1.0 - k)) / alpha, alpha);
+    float alpha = max(k + pixel.a * (1.0 - k), 0.001);
+    vec3 shine_color = mix(LIGHT_COLOR, clamp(color.rgb * 2.0, 0.0, 1.0), 0.2);
+    pixel = vec4((shine_color * k + color.rgb * pixel.a * (1.0 - k)) / alpha, alpha);
 }

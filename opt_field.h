@@ -4,8 +4,10 @@
 #define OPT_FIELD_H
 #include "My_Headers.h"
 #include "opt_window.h"
+#include "font.h"
+#include "triangles.h"
 
-extern bool gRenderQuad;
+extern bool needs_redraw;
 extern bool quit;
 // Set when NEW, SAVE, LOAD, SETTINGS, EFFECTS or KEYS & MIDI on the Esc menu, or the name, Sample Select,
 // Color, Trigger or Remove in a button's window, is clicked, for the main loop to carry out (it sets it back to NONE).
@@ -15,13 +17,12 @@ class OPT_FIELD{
     public:
         // Bounding boxes for mouse over events
         OPT_FIELD();
-        OPT_FIELD(Shader *field_shader, Shader *text, float xoff, float yoff, int ID, std::map<char, Character> *Chars, WINDOW_TYPE W_TYPE);
-        std::map<char, Character> *Characters;
+        OPT_FIELD(SHADER *field_shader, FONT *Font, int ID);
         std::string label = "gMy Penjs q!";
         int FIELD_ID = 0;
         FIELD_TYPE TYPE = NONE;
-        Shader *shader;
-        Shader *text_shader;
+        SHADER *shader;
+        FONT *font;
         float y_off = 0.2375f;  // how tall the row is
         glm::mat4 model;
         glm::mat4 projection;
@@ -35,23 +36,20 @@ class OPT_FIELD{
         // A PITCH row's level in semitones, -12 to 12
         void set_semitones(int semitones);
         int semitones() const;
-        glm::vec3 color_text;
-        //glm::mat4 view = glm::mat4(1.0f);
-        // GL objects, made on first use (0 = not made yet) and reused after that
-        unsigned int VAO = 0, VBO = 0, VAOTxt = 0, VBOTxt = 0;
+        TRIANGLES body;
         glm::vec4 TL;
         glm::vec4 BR;
         point TL_CORNER;
         point BR_CORNER;
         bool prev_visit = false;
         void draw_field();
-        void draw_text(float x, float y, float z, glm::vec3 color);   
+        void draw_text(float x, float y);
         void init_field();
-        void handleEvent( SDL_Event* e, int &x, int &y );
+        void handleEvent(SDL_Event *e, int &x, int &y);
     private:
         void bounding_box();
         void slide(int x);
-        void init_text(float x, float y, float z, glm::vec3 color); 
+        void click(int x, int clicks);
         
         
 

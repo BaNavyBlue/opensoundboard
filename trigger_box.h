@@ -17,7 +17,7 @@
 
 class TRIGGER_BOX{
     public:
-        TRIGGER_BOX(Shader *win_shader, Shader *text, std::map<char, Character> *Chars);
+        TRIGGER_BOX(SHADER *win_shader, FONT *font);
         // For a button, or for the board with STOP_ALL
         void open(int slot, const std::string &title);
         void close();

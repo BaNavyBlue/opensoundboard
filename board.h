@@ -26,7 +26,7 @@
 class BOARD{
     public:
         // Needs the GL context, the font (font.h), and to be in the board's folder
-        BOARD(SDL_Window *in_window);
+        BOARD(SDL_Window *in_window, FONT &in_font);
         // Runs until someone quits
         void run();
     private:
@@ -36,7 +36,6 @@ class BOARD{
         void make_buttons();
         void place_esc_window();
         void start_sound();             // the settings, the theme, the output and the layout
-        void set_up_shaders();
 
         // ---- Events ----
         void handle_event(SDL_Event &e);
@@ -53,6 +52,7 @@ class BOARD{
         void press_key(const SDL_Event &event);
 
         // ---- Every frame ----
+        void listen_for_text();
         void update();
         void update_pads();
         void update_mic();
@@ -77,15 +77,13 @@ class BOARD{
         // The folder the board runs from, ending in '/'
         const std::string run_folder;
 
-        Shader ourShader{"shaders/shader.vs", "shaders/shader.fs"};     // the buttons
-        Shader shader{"shaders/text.vs", "shaders/text.fs"};
-        Shader myShader{"shaders/my_text.vs", "shaders/my_text.fs"};
-        Shader window_shader{"shaders/window_shader.vs", "shaders/window_shader.fs"};
-        Shader background_shader{"shaders/background.vs", "shaders/background.fs"};
-        Shader fieldTextShader{"shaders/field_text.vs", "shaders/field_text.fs"};
+        SHADER button_shader{"button"};
+        SHADER flat_shader{"flat"};             // the menus and the boxes
+        SHADER background_shader{"background"};
+        FONT &font;
 
         std::vector<BUTTON> button_vec;
-        OPT_WINDOW esc_window{&window_shader, &fieldTextShader, &Characters, ESC_WIN};
+        OPT_WINDOW esc_window{&flat_shader, &font, ESC_WIN};
 
         int x = 0, y = 0;               // the mouse
         bool mouse_here = false;        // over the window
@@ -93,26 +91,27 @@ class BOARD{
         BACKGROUND background{&background_shader};
 
         // The master fader and level meter, and the mic's, right of the buttons
-        MASTER_STRIP master_strip{&window_shader, &shader, &Characters};
+        MASTER_STRIP master_strip{&flat_shader, &font};
         bool mic_was_live = false;
 
         // The name (top row) in a button's window
-        TEXT_BOX name_box{&window_shader, &shader, &Characters};
+        TEXT_BOX name_box{&flat_shader, &font};
         int name_slot = -1;             // the button being renamed
+        bool typing_on = false;         // so typed text comes in
         // The number under a fader, being typed
-        TEXT_BOX fader_box{&window_shader, &shader, &Characters};
+        TEXT_BOX fader_box{&flat_shader, &font};
         int typed_fader = 0;
         // Color in a button's window
-        COLOR_BOX color_box{&window_shader, &shader, &Characters};
+        COLOR_BOX color_box{&flat_shader, &font};
         int color_slot = -1;            // the button being colored
         // SETTINGS on the Esc menu
-        SETTINGS_BOX settings_box{&window_shader, &shader, &Characters};
+        SETTINGS_BOX settings_box{&flat_shader, &font};
         // MIC over the mic's fader
-        MIC_BOX mic_box{&window_shader, &shader, &Characters};
+        MIC_BOX mic_box{&flat_shader, &font};
         // EFFECTS on the Esc menu
-        EFFECTS_BOX effects_box{&window_shader, &shader, &Characters};
+        EFFECTS_BOX effects_box{&flat_shader, &font};
         // Trigger in a button's window, or KEYS & MIDI on the Esc menu
-        TRIGGER_BOX trigger_box{&window_shader, &shader, &Characters};
+        TRIGGER_BOX trigger_box{&flat_shader, &font};
         int trigger_slot = -1;          // the button
         std::map<int, int> keys_down;   // the keys playing something, and its slot
 

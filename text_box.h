@@ -20,7 +20,7 @@ enum TEXT_BOX_RESULT{
 
 class TEXT_BOX{
     public:
-        TEXT_BOX(Shader *win_shader, Shader *text, std::map<char, Character> *Chars);
+        TEXT_BOX(SHADER *win_shader, FONT *font);
         // start and the edited text are Latin-1, like the button labels.
         // Typing stops at max_width, in font pixels.
         void open(const std::string &title, const std::string &start, unsigned int max_width);

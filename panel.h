@@ -8,17 +8,15 @@
 #define PANEL_H
 
 #include "My_Headers.h"
-
-// Text with a thin edge, dark around a light color and light around a dark
-// one.  y goes up here, as in RenderText (font.h).
-void RenderOutlined(Shader *shader, const std::string &text, float x, float y, float scale, glm::vec3 color);
+#include "font.h"
+#include "triangles.h"
 
 struct Rect { float x, y, w, h; };
 
 class PANEL{
     public:
-        // win_shader draws the rectangles, text the text (in screen pixels)
-        PANEL(Shader *win_shader, Shader *text, std::map<char, Character> *Chars);
+        // win_shader draws the rectangles
+        PANEL(SHADER *win_shader, FONT *Font);
         static bool inside(const Rect &r, int x, int y);
         void rect(const Rect &r, glm::vec4 color);
         // Shaded from one color at the top to another at the bottom
@@ -41,10 +39,9 @@ class PANEL{
     private:
         void corners(const Rect &r, glm::vec4 top_left, glm::vec4 top_right, glm::vec4 bottom_left, glm::vec4 bottom_right);
         struct Line { std::string s; float x, y, scale; };
-        Shader *shader;
-        Shader *text_shader;
-        std::map<char, Character> *Characters;
-        unsigned int VAO = 0, VBO = 0; // made on first use
+        SHADER *shader;
+        FONT *font;
+        TRIANGLES shapes;
         std::vector<float> vertices;
         std::vector<Line> lines;
 };

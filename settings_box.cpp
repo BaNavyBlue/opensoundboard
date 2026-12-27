@@ -5,7 +5,7 @@
 
 #include <cmath>
 
-extern bool gRenderQuad;
+extern bool needs_redraw;
 
 namespace {
 
@@ -102,8 +102,8 @@ Rect switch_rect(int i)
 
 } // namespace
 
-SETTINGS_BOX::SETTINGS_BOX(Shader *win_shader, Shader *text, std::map<char, Character> *Chars)
-    : panel(win_shader, text, Chars)
+SETTINGS_BOX::SETTINGS_BOX(SHADER *win_shader, FONT *font)
+    : panel(win_shader, font)
 {
 }
 
@@ -112,7 +112,7 @@ void SETTINGS_BOX::open()
     opened = true;
     hover = 0;
     dragging = -1;
-    gRenderQuad = true;
+    needs_redraw = true;
 }
 
 bool SETTINGS_BOX::picture_wanted()
@@ -148,7 +148,7 @@ bool SETTINGS_BOX::handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings)
         int over = PANEL::inside(DEFAULTS, x, y) ? 1 : PANEL::inside(CLOSE, x, y) ? 2 : 0;
         if(over != hover){
             hover = over;
-            gRenderQuad = true;
+            needs_redraw = true;
         }
         if(e->type == SDL_EVENT_MOUSE_BUTTON_DOWN && e->button.button == SDL_BUTTON_LEFT){
             if(over == 1){
@@ -214,12 +214,12 @@ bool SETTINGS_BOX::handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings)
     }
     if(close){
         opened = false;
-        gRenderQuad = true;
+        needs_redraw = true;
     }
     if(settings == before){
         return false;
     }
-    gRenderQuad = true;
+    needs_redraw = true;
     return true;
 }
 

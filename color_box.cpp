@@ -1,7 +1,7 @@
 #include "color_box.h"
 #include "viewport.h"
 
-extern bool gRenderQuad;
+extern bool needs_redraw;
 
 namespace {
 
@@ -39,8 +39,8 @@ Rect slider_rect(int i)
 
 } // namespace
 
-COLOR_BOX::COLOR_BOX(Shader *win_shader, Shader *text, std::map<char, Character> *Chars)
-    : panel(win_shader, text, Chars)
+COLOR_BOX::COLOR_BOX(SHADER *win_shader, FONT *font)
+    : panel(win_shader, font)
 {
 }
 
@@ -56,13 +56,13 @@ void COLOR_BOX::open(const std::string &box_title, glm::vec3 start, COLOR_USE us
     hover = 0;
     dragging = -1;
     opened = true;
-    gRenderQuad = true;
+    needs_redraw = true;
 }
 
 void COLOR_BOX::close()
 {
     opened = false;
-    gRenderQuad = true;
+    needs_redraw = true;
 }
 
 float COLOR_BOX::brightest() const
@@ -104,7 +104,7 @@ COLOR_BOX_RESULT COLOR_BOX::handleEvent(SDL_Event *e, int &x, int &y)
         int over = PANEL::inside(placed(CONFIRM), x, y) ? 1 : PANEL::inside(placed(CANCEL), x, y) ? 2 : 0;
         if(over != hover){
             hover = over;
-            gRenderQuad = true;
+            needs_redraw = true;
         }
         if(e->type == SDL_EVENT_MOUSE_BUTTON_DOWN && e->button.button == SDL_BUTTON_LEFT){
             if(over == 1){

@@ -7,13 +7,12 @@ OPT_WINDOW::OPT_WINDOW()
 
 }
 
-OPT_WINDOW::OPT_WINDOW(Shader *win_shader, Shader *text, std::map<char, Character> *Chars, WINDOW_TYPE TYPE)
+OPT_WINDOW::OPT_WINDOW(SHADER *win_shader, FONT *Font, WINDOW_TYPE TYPE)
 {
     W_TYPE = TYPE;
     shader = win_shader;
-    text_shader = text;
-    Characters = Chars;
-    projection = glm::mat4(1.0f);//glm::ortho(0.0f, (float)SCREEN_WIDTH, 0.0f, (float)SCREEN_HEIGHT);
+    font = Font;
+    projection = glm::mat4(1.0f);
     model = glm::mat4(1.0f);
     init_window_body();
     
@@ -60,145 +59,13 @@ void OPT_WINDOW::init_window_body()
         -0.48f,-0.98f, z,  1.0f, 1.0f, 1.0f, 1.0f,
         -0.5f, -1.0f,  z,  1.0f, 1.0f, 1.0f, 1.0f
     };
-    
-    unsigned int VBO;
-    // Use my button Shaders
-    shader->use();
-    unsigned int modelLoc = glGetUniformLocation(shader->ID, "model");
-    //unsigned int modelLoc = glGetUniformLocation(Button_Body->ID, "model");
-    //unsigned int viewLoc  = glGetUniformLocation(Button_Body->ID, "view");
-    // pass them to the shaders (3 different ways)
-    glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(model));
-    shader->setMat4("model", model);
-    //glUniformMatrix4fv(viewLoc, 1, GL_FALSE, &view[0][0]);
-    // note: currently we set the projection matrix each frame, but since the projection matrix rarely changes it's often best practice to set it outside the main loop only once.
-    shader->setMat4("projection", projection);
-    glGenVertexArrays(1, &this->VAO);
-    glGenBuffers(1, &VBO);
-    // bind the Vertex Array Object first, then bind and set vertex buffer(s), and then configure vertex attributes(s).
-    glBindVertexArray(this->VAO);
-
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(win_body), win_body, GL_STATIC_DRAW);
-
-    // position attribute
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 7 * sizeof(float), (void*)0);
-    glEnableVertexAttribArray(0);
-    // color attribute
-    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, 7 * sizeof(float), (void*)(3 * sizeof(float)));
-    glEnableVertexAttribArray(1);
-    // texture coord attribute
-    //glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)(7 * sizeof(float)));
-    //glEnableVertexAttribArray(2);    
-    // render
-    // ------    
-    /*
-    //glUniformMatrix4fv(transformLoc, 1, GL_FALSE, glm::value_ptr(trans));
-    glBindVertexArray(this->VAO_BACK);
-    //glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
-    glDrawArrays(GL_TRIANGLES, 0, 6);*/   
-    //glm::vec4 test = projection * model * glm::vec4(-0.5f, 1.0f, 1.0, 1.0f);
-    //printf("test.x: %f test.y: %f test.z: %f test.w: %f\n", test.x, test.y, test.z, test.w); 
-}
-
-void OPT_WINDOW::init_menu_window_body()
-{
-    // Defines The Window Size
-    float z = 0.0f;
-    float transparency = 0.75f;
-    float win_body[210] = {
-        -0.73f, -0.98f, z,  0.1f, 0.1f, 0.1f, transparency, // Main Window Body
-         0.73f, -0.98f, z,  0.1f, 0.1f, 0.1f, transparency,
-         0.73f,  0.98f, z,  0.1f, 0.1f, 0.1f, transparency,
-         0.73f,  0.98f, z,  0.1f, 0.1f, 0.1f, transparency,
-        -0.73f,  0.98f, z,  0.1f, 0.1f, 0.1f, transparency,
-        -0.73f, -0.98f, z,  0.1f, 0.1f, 0.1f, transparency,
-
-        -0.75f, -1.0f,   z, 0.5f, 0.5f, 0.5f, 1.0f, // Left Side
-        -0.73f,-0.98f,  z, 0.5f, 0.5f, 0.5f, 1.0f,
-        -0.73f, 0.98f, z,  1.0f, 1.0f, 1.0f, 1.0f,
-        -0.73f, 0.98f, z,  1.0f, 1.0f, 1.0f, 1.0f,
-        -0.75f,  1.0f,  z,  1.0f, 1.0f, 1.0f, 1.0f,
-        -0.75f, -1.0f,  z,  0.5f, 0.5f, 0.5f, 1.0f,
-        
-        -0.73f, 0.98f, z,  0.5f, 0.5f, 0.5f, 1.0f, // Top Side
-         0.73f, 0.98f, z,  1.0f, 1.0f, 1.0f, 1.0f,
-         0.75f,  1.0f,  z,  1.0f, 1.0f, 1.0f, 1.0f,
-         0.75f,  1.0f,  z,  1.0f, 1.0f, 1.0f, 1.0f,
-        -0.75f,  1.0f,  z,  0.5f, 0.5f, 0.5f, 1.0f,
-        -0.73f, 0.98f, z,  0.5f, 0.5f, 0.5f, 1.0f,
-        
-         0.73f,-0.98f, z,  1.0f, 1.0f, 1.0f, 1.0f, // Right Side
-         0.75f, -1.0f,  z,  1.0f, 1.0f, 1.0f, 1.0f,
-         0.75f,  1.0f,  z,  0.5f, 0.5f, 0.5f, 1.0f,
-         0.75f,  1.0f,  z,  0.5f, 0.5f, 0.5f, 1.0f,
-         0.73f, 0.98f, z,  0.5f, 0.5f, 0.5f, 1.0f,
-         0.73f,-0.98f, z,  1.0f, 1.0f, 1.0f, 1.0f,
-
-        -0.75f, -1.0f,  z,  1.0f, 1.0f, 1.0f, 1.0f, // Bottom Side
-         0.75f, -1.0f,  z,  0.5f, 0.5f, 0.5f, 1.0f,
-         0.73f,-0.98f, z,  0.5f, 0.5f, 0.5f, 1.0f,
-         0.73f,-0.98f, z,  0.5f, 0.5f, 0.5f, 1.0f,
-        -0.73f,-0.98f, z,  1.0f, 1.0f, 1.0f, 1.0f,
-        -0.75f, -1.0f,  z,  1.0f, 1.0f, 1.0f, 1.0f
-    };
-    
-    unsigned int VBO;
-    // Use my button Shaders
-    shader->use();
-    unsigned int modelLoc = glGetUniformLocation(shader->ID, "model");
-    //unsigned int modelLoc = glGetUniformLocation(Button_Body->ID, "model");
-    //unsigned int viewLoc  = glGetUniformLocation(Button_Body->ID, "view");
-    // pass them to the shaders (3 different ways)
-    glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(model));
-    shader->setMat4("model", model);
-    //glUniformMatrix4fv(viewLoc, 1, GL_FALSE, &view[0][0]);
-    // note: currently we set the projection matrix each frame, but since the projection matrix rarely changes it's often best practice to set it outside the main loop only once.
-    shader->setMat4("projection", projection);
-    glGenVertexArrays(1, &this->VAO);
-    glGenBuffers(1, &VBO);
-    // bind the Vertex Array Object first, then bind and set vertex buffer(s), and then configure vertex attributes(s).
-    glBindVertexArray(this->VAO);
-
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(win_body), win_body, GL_STATIC_DRAW);
-
-    // position attribute
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 7 * sizeof(float), (void*)0);
-    glEnableVertexAttribArray(0);
-    // color attribute
-    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, 7 * sizeof(float), (void*)(3 * sizeof(float)));
-    glEnableVertexAttribArray(1);
-    // texture coord attribute
-    //glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)(7 * sizeof(float)));
-    //glEnableVertexAttribArray(2);    
-    // render
-    // ------    
-    /*
-    //glUniformMatrix4fv(transformLoc, 1, GL_FALSE, glm::value_ptr(trans));
-    glBindVertexArray(this->VAO_BACK);
-    //glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
-    glDrawArrays(GL_TRIANGLES, 0, 6);*/   
-    //glm::vec4 test = projection * model * glm::vec4(-0.5f, 1.0f, 1.0, 1.0f);
-    //printf("test.x: %f test.y: %f test.z: %f test.w: %f\n", test.x, test.y, test.z, test.w); 
+    body.load(win_body, std::size(win_body));
 }
 
 void OPT_WINDOW::draw_window_body()
 {
-    // Use my button Shaders
-    shader->use();
-    unsigned int modelLoc = glGetUniformLocation(shader->ID, "model");
-    //unsigned int viewLoc  = glGetUniformLocation(Button_Body->ID, "view");
-    // pass them to the shaders (3 different ways)
-    /* I really really want to fix this so I can pass my shader parameters by pointer */
-    glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(model));
-    //glUniformMatrix4fv(viewLoc, 1, GL_FALSE, &view[0][0]);
-    // note: currently we set the projection matrix each frame, but since the projection matrix rarely changes it's often best practice to set it outside the main loop only once.
-    shader->setMat4("model", model);
-    shader->setMat4("projection", projection);
-    //glUniformMatrix4fv(transformLoc, 1, GL_FALSE, glm::value_ptr(trans));
-    glBindVertexArray(this->VAO);
-    glDrawArrays(GL_TRIANGLES, 0, 30);
+    shader->set("place", projection * model);
+    body.draw();
 }
 
 void OPT_WINDOW::draw_window()
@@ -210,7 +77,7 @@ void OPT_WINDOW::draw_window()
         //printf("%s\n", fields[i].label.c_str());
         // In the middle of the row, however tall that is
         float middle = 0.93f + (0.2375f - fields[i].y_off) / 2 - fields[i].y_off * fields[i].FIELD_ID;
-        fields[i].draw_text(0.0f, middle, 0.0f, glm::vec3(0.5, 0.5, 0.5));
+        fields[i].draw_text(0.0f, middle);
     }
     //printf("fields.size(): %d\n", fields.size());
 }
@@ -219,7 +86,7 @@ void OPT_WINDOW::init_fields()
 {
     if(W_TYPE == ESC_WIN){
         for(int i = 0; i < 7; i++){
-            OPT_FIELD field(shader, text_shader, 0.0, 0.0, i, Characters, ESC_WIN);
+            OPT_FIELD field(shader, font, i);
             field.model = model;
             field.projection = projection;
             field.init_field();
@@ -241,7 +108,7 @@ void OPT_WINDOW::init_fields()
         fields[6].TYPE = EXIT;
     } else if(W_TYPE == BUTTON_WIN){
         for(int i = 0; i < 9; i++){
-            OPT_FIELD field(shader, text_shader, 0.0f, 0.0f, i, Characters, BUTTON_WIN);
+            OPT_FIELD field(shader, font, i);
             field.y_off = 1.9f / 9;
             field.model = model;
             field.projection = projection;
