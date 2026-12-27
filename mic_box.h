@@ -34,7 +34,7 @@ class MIC_BOX{
         bool hover = false;     // over Close
         float gate_level = -100.0f, squeezed = 0.0f;    // dB
         bool gate_open = false;
-        Uint32 last_update = 0;
+        Uint64 last_update = 0;
 };
 
 #endif // MIC_BOX_H

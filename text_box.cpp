@@ -78,11 +78,11 @@ void TEXT_BOX::erase(std::size_t at)
 TEXT_BOX_RESULT TEXT_BOX::handleEvent(SDL_Event *e, int &x, int &y)
 {
     TEXT_BOX_RESULT result = BOX_EDITING;
-    if(e->type == SDL_TEXTINPUT){
+    if(e->type == SDL_EVENT_TEXT_INPUT){
         insert(utf8_to_latin1(e->text.text));
-    } else if(e->type == SDL_KEYDOWN){
-        bool ctrl = (e->key.keysym.mod & KMOD_CTRL) != 0;
-        switch(e->key.keysym.sym){
+    } else if(e->type == SDL_EVENT_KEY_DOWN){
+        bool ctrl = (e->key.mod & SDL_KMOD_CTRL) != 0;
+        switch(e->key.key){
             case SDLK_RETURN:
             case SDLK_KP_ENTER:
                 result = BOX_CONFIRMED;
@@ -116,13 +116,13 @@ TEXT_BOX_RESULT TEXT_BOX::handleEvent(SDL_Event *e, int &x, int &y)
                 all_selected = false;
                 edited();
                 break;
-            case SDLK_a:
+            case SDLK_A:
                 if(ctrl){
                     all_selected = !text.empty();
                     edited();
                 }
                 break;
-            case SDLK_v:
+            case SDLK_V:
                 if(ctrl){
                     char *clip = SDL_GetClipboardText();
                     if(clip != NULL){
@@ -138,14 +138,14 @@ TEXT_BOX_RESULT TEXT_BOX::handleEvent(SDL_Event *e, int &x, int &y)
                 }
                 break;
         }
-    } else if(e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEBUTTONDOWN){
+    } else if(e->type == SDL_EVENT_MOUSE_MOTION || e->type == SDL_EVENT_MOUSE_BUTTON_DOWN){
         getLogicalMouseState(&x, &y);
         int over = PANEL::inside(CONFIRM, x, y) ? 1 : PANEL::inside(CANCEL, x, y) ? 2 : 0;
         if(over != hover){
             hover = over;
             gRenderQuad = true;
         }
-        if(e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT){
+        if(e->type == SDL_EVENT_MOUSE_BUTTON_DOWN && e->button.button == SDL_BUTTON_LEFT){
             if(over == 1){
                 result = BOX_CONFIRMED;
             } else if(over == 2){

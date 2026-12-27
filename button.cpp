@@ -509,7 +509,7 @@ void BUTTON::update()
 void BUTTON::handleEvent( SDL_Event* e, int &x, int &y)
 {
 	//If mouse event happened
-	if( e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP)
+	if( e->type == SDL_EVENT_MOUSE_MOTION || e->type == SDL_EVENT_MOUSE_BUTTON_DOWN || e->type == SDL_EVENT_MOUSE_BUTTON_UP)
 	{
 		//Get mouse position
 		getLogicalMouseState( &x, &y );
@@ -560,11 +560,11 @@ void BUTTON::handleEvent( SDL_Event* e, int &x, int &y)
 			//Set mouse over sprite
 			switch( e->type )
 			{
-				case SDL_MOUSEMOTION:
+				case SDL_EVENT_MOUSE_MOTION:
 				//mCurrentSprite = BUTTON_SPRITE_MOUSE_OVER_MOTION;
 				break;
 			    
-				case SDL_MOUSEBUTTONDOWN:
+				case SDL_EVENT_MOUSE_BUTTON_DOWN:
 	
                 if(e->button.button == SDL_BUTTON_LEFT){
                     push();
@@ -595,7 +595,7 @@ void BUTTON::handleEvent( SDL_Event* e, int &x, int &y)
 
 				break;
 				
-				case SDL_MOUSEBUTTONUP:
+				case SDL_EVENT_MOUSE_BUTTON_UP:
 				//mCurrentSprite = BUTTON_SPRITE_MOUSE_UP;
 				break;
 			}

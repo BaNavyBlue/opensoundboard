@@ -64,9 +64,9 @@ bool TRIGGER_BOX::handleEvent(SDL_Event *e, int &x, int &y, TRIGGERS &triggers, 
 {
     const TRIGGERS before = triggers;
     const PRESS_MODE mode_before = mode;
-    if(e->type == SDL_KEYDOWN){
-        SDL_Keycode sym = e->key.keysym.sym;
-        int key = key_pressed(e->key.keysym);
+    if(e->type == SDL_EVENT_KEY_DOWN){
+        SDL_Keycode sym = e->key.key;
+        int key = key_pressed(e->key);
         if(waiting != NOTHING && sym == SDLK_ESCAPE){
             waiting = NOTHING;
             gRenderQuad = true;
@@ -78,14 +78,14 @@ bool TRIGGER_BOX::handleEvent(SDL_Event *e, int &x, int &y, TRIGGERS &triggers, 
         } else if(sym == SDLK_ESCAPE || sym == SDLK_RETURN || sym == SDLK_KP_ENTER){
             close();
         }
-    } else if(e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEBUTTONDOWN){
+    } else if(e->type == SDL_EVENT_MOUSE_MOTION || e->type == SDL_EVENT_MOUSE_BUTTON_DOWN){
         getLogicalMouseState(&x, &y);
         int over = PANEL::inside(DEFAULTS, x, y) ? 1 : PANEL::inside(CLOSE, x, y) ? 2 : 0;
         if(over != hover){
             hover = over;
             gRenderQuad = true;
         }
-        if(e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT){
+        if(e->type == SDL_EVENT_MOUSE_BUTTON_DOWN && e->button.button == SDL_BUTTON_LEFT){
             bool board = for_slot == STOP_ALL, was_sure = sure;
             waiting = NOTHING;
             sure = false;

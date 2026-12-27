@@ -1,13 +1,13 @@
 #ifndef MY_HEADERS_H
 #define MY_HEADERS_H
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 #include <unistd.h>
 #include <stdio.h>
 #include <fcntl.h>
 #include <stdlib.h>
 #include <glad/glad.h>
-#include <SDL2/SDL_opengl.h>
+#include <SDL3/SDL_opengl.h>
 #include <stdio.h>
 #include <string.h>
 #include <iostream>

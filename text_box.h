@@ -39,7 +39,7 @@ class TEXT_BOX{
         bool all_selected = false;
         unsigned int max_width = 0;
         int hover = 0;                 // 0 nothing, 1 Confirm, 2 Cancel
-        Uint32 caret_time = 0;         // when the caret last moved: it blinks from there
+        Uint64 caret_time = 0;         // when the caret last moved: it blinks from there
 
         void insert(const std::string &latin1);
         void erase(std::size_t at);

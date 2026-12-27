@@ -18,7 +18,7 @@
 #include "voice.h"
 #include "voice_changer.h"
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 #include <jack/jack.h>
 #include <jack/midiport.h>
 #include <samplerate.h>
@@ -646,36 +646,47 @@ bool start_jack(std::string &message, const Connections *before = NULL)
 
 // ---- SDL ----
 
-SDL_AudioDeviceID device = 0;
+SDL_AudioStream *output = NULL;
 
-void SDLCALL sdl_callback(void *, Uint8 *stream, int bytes)
+// SDL wants this many bytes more
+void SDLCALL sdl_callback(void *, SDL_AudioStream *stream, int bytes, int)
 {
-    float *out = (float*)stream;
-    mix(out, out + 1, 2, bytes / (2 * sizeof(float)));
+    const int FRAME = 2 * sizeof(float);
+    static float block[MOST_FRAMES * 2];
+    for(int frames = bytes / FRAME; frames > 0; ){
+        int count = std::min(frames, (int)MOST_FRAMES);
+        mix(block, block + 1, 2, count);
+        SDL_PutAudioStreamData(stream, block, count * FRAME);
+        frames -= count;
+    }
+}
+
+void stop_sdl()
+{
+    SDL_DestroyAudioStream(output);     // and closes the device
+    output = NULL;
 }
 
 bool start_sdl(std::string &message)
 {
-    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_APP_NAME, "Open Sound Board");
     make_effects();
-    SDL_AudioSpec want, have;
-    SDL_zero(want);
-    want.freq = rate;
-    want.format = AUDIO_F32SYS;
-    want.channels = 2;
-    want.samples = latency > 0 ? std::max(latency, SDL_SMALLEST) : SDL_DEFAULT;
-    want.callback = sdl_callback;
-    if(SDL_InitSubSystem(SDL_INIT_AUDIO) == 0){
-        // 0: SDL converts if the device wants another format
-        device = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+    SDL_AudioSpec want = { SDL_AUDIO_F32, 2, rate };
+    int samples = latency > 0 ? std::max(latency, SDL_SMALLEST) : SDL_DEFAULT;
+    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, std::to_string(samples).c_str());
+    if(SDL_InitSubSystem(SDL_INIT_AUDIO)){
+        // SDL converts if the device wants another format
+        output = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want, sdl_callback, NULL);
     }
-    if(device == 0){
+    if(output == NULL){
         message = std::string("No sound: ") + SDL_GetError();
         return false;
     }
-    SDL_PauseAudioDevice(device, 0);
+    // What it really got
+    SDL_AudioSpec have = want;
+    SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(output), &have, &samples);
+    SDL_ResumeAudioStreamDevice(output);    // it starts paused
     char text[128];
-    snprintf(text, sizeof(text), "Sound: default output, no JACK server (%.1f ms)", have.samples * 1000.0 / have.freq);
+    snprintf(text, sizeof(text), "Sound: default output, no JACK server (%.1f ms)", samples * 1000.0 / have.freq);
     message = text;
     return true;
 }
@@ -740,10 +751,7 @@ bool audio_set_latency(int frames, std::string &message)
             jack_client_close(jack);
             jack = NULL;
         }
-        if(device != 0){
-            SDL_CloseAudioDevice(device);
-            device = 0;
-        }
+        stop_sdl();
         ok = start_jack(message) || start_sdl(message);
     }
     printf("%s\n", message.c_str());
@@ -764,10 +772,7 @@ void audio_stop()
         jack_client_close(jack);
         jack = NULL;
     }
-    if(device != 0){
-        SDL_CloseAudioDevice(device);
-        device = 0;
-    }
+    stop_sdl();
     // Nothing is mixing now
     voice_count = 0;
     ring_out.store(ring_in.load());
@@ -892,7 +897,7 @@ void sound_free(Sound *sound)
 
 static bool have_output()
 {
-    return (jack != NULL && !jack_gone) || device != 0;
+    return (jack != NULL && !jack_gone) || output != NULL;
 }
 
 static void send(int what, Sound *sound)

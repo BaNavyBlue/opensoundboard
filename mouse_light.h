@@ -26,7 +26,7 @@ class MOUSE_LIGHT{
         float lag = 0.03f;          // seconds
     private:
         float fade = 0.0f;          // 0 off to 1 on
-        Uint32 last_update = 0;
+        Uint64 last_update = 0;
 };
 
 #endif // MOUSE_LIGHT_H

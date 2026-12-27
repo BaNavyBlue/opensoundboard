@@ -44,16 +44,16 @@ int TRIGGERS::slot_of_pad(int pad) const { return pad < 0 ? -1 : find(pads, pad)
 int TRIGGERS::set_key(int slot, int key) { return give(keys, slot, key, 0); }
 int TRIGGERS::set_pad(int slot, int pad) { return give(pads, slot, pad, -1); }
 
-int key_pressed(const SDL_Keysym &pressed)
+int key_pressed(const SDL_KeyboardEvent &pressed)
 {
     int code = pressed.scancode;
     if(code == SDL_SCANCODE_UNKNOWN || (code >= SDL_SCANCODE_LCTRL && code <= SDL_SCANCODE_RGUI) ||
        code == SDL_SCANCODE_CAPSLOCK || code == SDL_SCANCODE_NUMLOCKCLEAR || code == SDL_SCANCODE_MODE ||
-       code == SDL_SCANCODE_ESCAPE || (pressed.mod & KMOD_GUI)){
+       code == SDL_SCANCODE_ESCAPE || (pressed.mod & SDL_KMOD_GUI)){
         return 0;       // Escape is the menu's, and the Windows key the desktop's
     }
-    return code + (pressed.mod & KMOD_SHIFT ? KEY_SHIFT : 0) + (pressed.mod & KMOD_CTRL ? KEY_CTRL : 0) +
-           (pressed.mod & KMOD_ALT ? KEY_ALT : 0);
+    return code + (pressed.mod & SDL_KMOD_SHIFT ? KEY_SHIFT : 0) + (pressed.mod & SDL_KMOD_CTRL ? KEY_CTRL : 0) +
+           (pressed.mod & SDL_KMOD_ALT ? KEY_ALT : 0);
 }
 
 static std::string with_text(int key, const std::string &name)
@@ -66,7 +66,7 @@ std::string key_shown(int key)
     if(key == 0){
         return "None";
     }
-    std::string name = SDL_GetKeyName(SDL_GetKeyFromScancode((SDL_Scancode)(key & 0xFFF)));
+    std::string name = SDL_GetKeyName(SDL_GetKeyFromScancode((SDL_Scancode)(key & 0xFFF), SDL_KMOD_NONE, true));
     return with_text(key, name.empty() ? "key " + std::to_string(key & 0xFFF) : name);
 }
 
@@ -107,7 +107,7 @@ bool read_key(const std::string &text, int &key)
     }
     int code = SDL_GetScancodeFromName(name.c_str());
     char extra;
-    if(code == SDL_SCANCODE_UNKNOWN && (sscanf(name.c_str(), "#%3d%c", &code, &extra) != 1 || code <= 0 || code >= SDL_NUM_SCANCODES)){
+    if(code == SDL_SCANCODE_UNKNOWN && (sscanf(name.c_str(), "#%3d%c", &code, &extra) != 1 || code <= 0 || code >= SDL_SCANCODE_COUNT)){
         return false;
     }
     key = code + with;

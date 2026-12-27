@@ -36,7 +36,7 @@ const float SEGMENT_GAP = 3;
 
 const float TOP_DB = 6.0f;
 const float BOTTOM_DB = -60.0f;
-const Uint32 HOLD_MS = 1500;
+const Uint64 HOLD_MS = 1500;
 
 // 0 at the bottom of the scale to 1 at the top.  The curve gives the loud
 // end, where it matters, more room.
@@ -233,16 +233,16 @@ bool MASTER_STRIP::type_fader(int which, const std::string &typed)
 
 bool MASTER_STRIP::handleEvent(SDL_Event *e, int &x, int &y)
 {
-    if(e->type == SDL_MOUSEMOTION && dragging >= 0){
+    if(e->type == SDL_EVENT_MOUSE_MOTION && dragging >= 0){
         getLogicalMouseState(&x, &y);
         set(dragging, place_to_db(1.0f - (y + grab - TRACK.y) / TRACK.h));
         return true;
     }
-    if(e->type == SDL_MOUSEBUTTONUP && e->button.button == SDL_BUTTON_LEFT && dragging >= 0){
+    if(e->type == SDL_EVENT_MOUSE_BUTTON_UP && e->button.button == SDL_BUTTON_LEFT && dragging >= 0){
         dragging = -1;
         return true;
     }
-    if(e->type == SDL_MOUSEBUTTONDOWN){
+    if(e->type == SDL_EVENT_MOUSE_BUTTON_DOWN){
         getLogicalMouseState(&x, &y);
         if(dragging >= 0){
             return true;        // another button: ignore it
@@ -294,16 +294,25 @@ bool MASTER_STRIP::handleEvent(SDL_Event *e, int &x, int &y)
         }
         return true;
     }
-    if(e->type == SDL_MOUSEWHEEL){
+    if(e->type == SDL_EVENT_MOUSE_WHEEL){
         getLogicalMouseState(&x, &y);
         if(!PANEL::inside(STRIP, x, y)){
             return false;
         }
-        if(dragging < 0 && e->wheel.y != 0){
+        // Touchpads and smooth wheels send many small parts of a step
+        if(scrolled * e->wheel.y < 0.0f){
+            scrolled = 0.0f;        // it turned around
+        }
+        scrolled += e->wheel.y;
+        if(std::fabs(scrolled) < 1.0f){
+            return true;
+        }
+        if(dragging < 0){
             // To the next whole dB
             int which = x >= MIC_X ? MIC : MASTER;
-            set(which, std::round(faders[which]) + (e->wheel.y > 0 ? 1.0f : -1.0f));
+            set(which, std::round(faders[which]) + (scrolled > 0 ? 1.0f : -1.0f));
         }
+        scrolled -= std::trunc(scrolled);
         return true;
     }
     return false;
@@ -311,7 +320,7 @@ bool MASTER_STRIP::handleEvent(SDL_Event *e, int &x, int &y)
 
 void MASTER_STRIP::update()
 {
-    Uint32 now = SDL_GetTicks();
+    Uint64 now = SDL_GetTicks();
     float fall = fall_speed * (now - last_update) / 1000.0f;
     last_update = now;
 
@@ -335,7 +344,7 @@ void MASTER_STRIP::update()
         if(db >= meter.hold){
             meter.hold = db;
             meter.hold_until = now + HOLD_MS;
-        } else if(SDL_TICKS_PASSED(now, meter.hold_until)){
+        } else if(now >= meter.hold_until){
             meter.hold = glm::max(meter.level, meter.hold - fall);
         }
         if(peaks[i] > 1.0f){

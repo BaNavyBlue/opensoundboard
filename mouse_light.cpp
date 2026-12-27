@@ -14,7 +14,7 @@ const float FADE = 5.0f;            // full brightness takes 1/5 second
 
 void MOUSE_LIGHT::update(int mouse_x, int mouse_y, bool on)
 {
-    Uint32 now = SDL_GetTicks();
+    Uint64 now = SDL_GetTicks();
     float seconds = glm::min((now - last_update) / 1000.0f, 0.1f);
     last_update = now;
 

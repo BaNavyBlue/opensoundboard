@@ -24,8 +24,8 @@ struct DialogJob {
 
 Uint32 event_type = 0;          // 0 = not registered yet
 SDL_Thread *thread = NULL;      // the current or last dialog's thread
-SDL_atomic_t busy = {0};        // 1 while a dialog is open
-SDL_atomic_t closing = {0};     // 1 when file_dialog_close() wants the dialog gone
+SDL_AtomicInt busy = {0};       // 1 while a dialog is open
+SDL_AtomicInt closing = {0};    // 1 when file_dialog_close() wants the dialog gone
 
 // Wait for zenity to exit and return its wait status.  If the dialog is
 // being closed, ask zenity to quit, and after a second make it.
@@ -33,13 +33,13 @@ int wait_for_child(pid_t pid)
 {
     int status = 0;
     bool asked = false, forced = false;
-    Uint32 asked_at = 0;
+    Uint64 asked_at = 0;
     for(;;){
         pid_t done = waitpid(pid, &status, WNOHANG);
         if(done == pid || (done < 0 && errno != EINTR)){
             return status;
         }
-        if(SDL_AtomicGet(&closing)){
+        if(SDL_GetAtomicInt(&closing)){
             if(!asked){
                 kill(pid, SIGTERM);
                 asked = true;
@@ -88,7 +88,7 @@ int dialog_thread(void *data)
         posix_spawn_file_actions_init(&actions);
         posix_spawn_file_actions_adddup2(&actions, fds[1], STDOUT_FILENO);
         pid_t pid = 0;
-        int err = SDL_AtomicGet(&closing) ? ECANCELED
+        int err = SDL_GetAtomicInt(&closing) ? ECANCELED
                 : posix_spawnp(&pid, "zenity", &actions, NULL, argv.data(), environ);
         posix_spawn_file_actions_destroy(&actions);
         close(fds[1]);
@@ -101,7 +101,7 @@ int dialog_thread(void *data)
             // Read until zenity closes its end, checking every 100 ms
             // whether file_dialog_close() wants the dialog gone.
             std::string out;
-            while(!SDL_AtomicGet(&closing)){
+            while(!SDL_GetAtomicInt(&closing)){
                 struct pollfd ready = { fds[0], POLLIN, 0 };
                 int n = poll(&ready, 1, 100);
                 if(n == 0 || (n < 0 && errno == EINTR)){
@@ -122,7 +122,7 @@ int dialog_thread(void *data)
             }
             int status = wait_for_child(pid);
 
-            if(SDL_AtomicGet(&closing)){
+            if(SDL_GetAtomicInt(&closing)){
                 // Closed by file_dialog_close(): nothing to report.
             } else if(WIFEXITED(status) && WEXITSTATUS(status) == 0){
                 if(!out.empty() && out.back() == '\n'){
@@ -143,8 +143,8 @@ int dialog_thread(void *data)
         close(fds[0]);
     }
 
-    bool drop = SDL_AtomicGet(&closing) != 0;
-    SDL_AtomicSet(&busy, 0);
+    bool drop = SDL_GetAtomicInt(&closing) != 0;
+    SDL_SetAtomicInt(&busy, 0);
     if(drop){
         delete result;
     } else {
@@ -153,7 +153,7 @@ int dialog_thread(void *data)
         e.type = event_type;
         e.user.code = job->purpose;
         e.user.data1 = result;
-        if(SDL_PushEvent(&e) != 1){
+        if(!SDL_PushEvent(&e)){
             printf("File dialog: couldn't post its result: %s\n", SDL_GetError());
             delete result;
         }
@@ -174,7 +174,7 @@ Uint32 file_dialog_event()
 
 bool file_dialog_open()
 {
-    return SDL_AtomicGet(&busy) != 0;
+    return SDL_GetAtomicInt(&busy) != 0;
 }
 
 bool file_dialog_start(int purpose, bool save, const std::string &title,
@@ -183,7 +183,7 @@ bool file_dialog_start(int purpose, bool save, const std::string &title,
     if(file_dialog_open()){
         return false;
     }
-    if(file_dialog_event() == (Uint32)-1){
+    if(file_dialog_event() == 0){     // there are none left
         return false;
     }
     // The last dialog's thread has finished (busy is 0): collect it.
@@ -192,12 +192,12 @@ bool file_dialog_start(int purpose, bool save, const std::string &title,
         thread = NULL;
     }
 
-    SDL_AtomicSet(&closing, 0);
+    SDL_SetAtomicInt(&closing, 0);
     DialogJob *job = new DialogJob{purpose, save, title, start_path, filter};
-    SDL_AtomicSet(&busy, 1);
+    SDL_SetAtomicInt(&busy, 1);
     thread = SDL_CreateThread(dialog_thread, "FileDialog", job);
     if(thread == NULL){
-        SDL_AtomicSet(&busy, 0);
+        SDL_SetAtomicInt(&busy, 0);
         delete job;
         return false;
     }
@@ -209,7 +209,7 @@ void file_dialog_close()
     if(thread == NULL){
         return;
     }
-    SDL_AtomicSet(&closing, 1);
+    SDL_SetAtomicInt(&closing, 1);
     SDL_WaitThread(thread, NULL);
     thread = NULL;
 }

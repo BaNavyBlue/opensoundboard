@@ -26,17 +26,13 @@ static SDL_Rect fitAspect(int w, int h)
     return r;
 }
 
-void defaultWindowSize(int display, int *w, int *h)
+void defaultWindowSize(int *w, int *h)
 {
-    float scale = 1.0f;
-
-    float ddpi = 0.0f;
-    if (SDL_GetDisplayDPI(display, &ddpi, NULL, NULL) == 0 && ddpi > 96.0f) {
-        scale = ddpi / 96.0f;
-    }
+    SDL_DisplayID display = SDL_GetPrimaryDisplay();
+    float scale = std::max(SDL_GetDisplayContentScale(display), 1.0f);  // 0 if it can't tell
 
     SDL_Rect usable;
-    if (SDL_GetDisplayUsableBounds(display, &usable) == 0) {
+    if (SDL_GetDisplayUsableBounds(display, &usable)) {
         float fit = std::min(usable.w * 0.9f / SCREEN_WIDTH, usable.h * 0.9f / SCREEN_HEIGHT);
         scale = std::min(scale, fit);
     }
@@ -48,7 +44,7 @@ void defaultWindowSize(int display, int *w, int *h)
 void updateViewport(SDL_Window *window)
 {
     int dw, dh, ww, wh;
-    SDL_GL_GetDrawableSize(window, &dw, &dh);
+    SDL_GetWindowSizeInPixels(window, &dw, &dh);
     SDL_GetWindowSize(window, &ww, &wh);
     if (dw <= 0 || dh <= 0 || ww <= 0 || wh <= 0) {
         return; // minimized, keep the last good values
@@ -62,17 +58,18 @@ void updateViewport(SDL_Window *window)
     glViewport(gView.x, dh - gView.y - gView.h, gView.w, gView.h);
 }
 
-void windowToLogical(int *x, int *y)
+void windowToLogical(float window_x, float window_y, int *x, int *y)
 {
-    float px = *x * gPixPerUnitX;
-    float py = *y * gPixPerUnitY;
+    float px = window_x * gPixPerUnitX;
+    float py = window_y * gPixPerUnitY;
     *x = (int)std::floor((px - gView.x) * SCREEN_WIDTH / gView.w);
     *y = (int)std::floor((py - gView.y) * SCREEN_HEIGHT / gView.h);
 }
 
-Uint32 getLogicalMouseState(int *x, int *y)
+SDL_MouseButtonFlags getLogicalMouseState(int *x, int *y)
 {
-    Uint32 buttons = SDL_GetMouseState(x, y);
-    windowToLogical(x, y);
+    float window_x, window_y;
+    SDL_MouseButtonFlags buttons = SDL_GetMouseState(&window_x, &window_y);
+    windowToLogical(window_x, window_y, x, y);
     return buttons;
 }

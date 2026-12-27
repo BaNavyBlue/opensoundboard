@@ -12,7 +12,7 @@
 #ifndef TRIGGERS_H
 #define TRIGGERS_H
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 #include <array>
 #include <string>
 
@@ -40,7 +40,7 @@ struct TRIGGERS{
 };
 
 // The key in a key press, or 0 if it can't be one: Shift and such alone
-int key_pressed(const SDL_Keysym &pressed);
+int key_pressed(const SDL_KeyboardEvent &pressed);
 
 // To show: "Shift+Q", as the keyboard's language has it, and "Note 36" or "Control 20"
 std::string key_shown(int key);

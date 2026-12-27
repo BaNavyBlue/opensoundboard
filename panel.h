@@ -10,7 +10,7 @@
 #include "My_Headers.h"
 
 // Text with a thin edge, dark around a light color and light around a dark
-// one.  y goes up here, as in RenderText (sb.cpp).
+// one.  y goes up here, as in RenderText (font.h).
 void RenderOutlined(Shader *shader, const std::string &text, float x, float y, float scale, glm::vec3 color);
 
 struct Rect { float x, y, w, h; };

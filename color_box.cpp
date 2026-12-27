@@ -93,20 +93,20 @@ bool COLOR_BOX::slide(int x)
 COLOR_BOX_RESULT COLOR_BOX::handleEvent(SDL_Event *e, int &x, int &y)
 {
     COLOR_BOX_RESULT result = COLOR_PICKING;
-    if(e->type == SDL_KEYDOWN){
-        if(e->key.keysym.sym == SDLK_RETURN || e->key.keysym.sym == SDLK_KP_ENTER){
+    if(e->type == SDL_EVENT_KEY_DOWN){
+        if(e->key.key == SDLK_RETURN || e->key.key == SDLK_KP_ENTER){
             result = COLOR_CONFIRMED;
-        } else if(e->key.keysym.sym == SDLK_ESCAPE){
+        } else if(e->key.key == SDLK_ESCAPE){
             result = COLOR_CANCELLED;
         }
-    } else if(e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP){
+    } else if(e->type == SDL_EVENT_MOUSE_MOTION || e->type == SDL_EVENT_MOUSE_BUTTON_DOWN || e->type == SDL_EVENT_MOUSE_BUTTON_UP){
         getLogicalMouseState(&x, &y);
         int over = PANEL::inside(placed(CONFIRM), x, y) ? 1 : PANEL::inside(placed(CANCEL), x, y) ? 2 : 0;
         if(over != hover){
             hover = over;
             gRenderQuad = true;
         }
-        if(e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT){
+        if(e->type == SDL_EVENT_MOUSE_BUTTON_DOWN && e->button.button == SDL_BUTTON_LEFT){
             if(over == 1){
                 result = COLOR_CONFIRMED;
             } else if(over == 2){
@@ -127,7 +127,7 @@ COLOR_BOX_RESULT COLOR_BOX::handleEvent(SDL_Event *e, int &x, int &y)
         if(dragging >= 0 && slide(x)){
             result = COLOR_CHANGED;
         }
-        if(e->type == SDL_MOUSEBUTTONUP && e->button.button == SDL_BUTTON_LEFT){
+        if(e->type == SDL_EVENT_MOUSE_BUTTON_UP && e->button.button == SDL_BUTTON_LEFT){
             dragging = -1;
         }
     }

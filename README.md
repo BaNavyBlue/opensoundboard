@@ -15,19 +15,22 @@ under the MIT license.
 
 The lettering is Liberation Sans, in fonts/, under the SIL Open Font License.
 
-Besides needing OpenGL, you will need SDL2, JACK, libsndfile and libsamplerate.
+Besides needing OpenGL, you will need SDL3, JACK, libsndfile and libsamplerate.
 you will also need the freetype2 library, and nlohmann/json for saving layouts.
 Saving and loading layouts opens a file dialog with zenity, so have that installed too
 (most desktops already do).
 
-On Arch: sudo pacman -S sdl2-compat pipewire-jack libsndfile libsamplerate nlohmann-json zenity
+On Arch: sudo pacman -S sdl3 pipewire-jack libsndfile libsamplerate nlohmann-json zenity
 
 
 sudo apt install libglm-dev
 
 sudo apt-get install -y libfreetype6-dev
 
-sudo apt-get install libsdl2-dev libjack-jackd2-dev libsndfile1-dev libsamplerate0-dev
+sudo apt-get install libsdl3-dev libjack-jackd2-dev libsndfile1-dev libsamplerate0-dev
+
+(libsdl3-dev is in Debian 13 and Ubuntu 25.04, and later.  On older ones, build SDL3 from
+https://github.com/libsdl-org/SDL)
 
 sudo apt-get install nlohmann-json3-dev zenity
 

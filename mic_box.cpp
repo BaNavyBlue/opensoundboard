@@ -93,20 +93,20 @@ void MIC_BOX::close()
 
 void MIC_BOX::handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings)
 {
-    if(e->type == SDL_KEYDOWN){
-        SDL_Keycode key = e->key.keysym.sym;
+    if(e->type == SDL_EVENT_KEY_DOWN){
+        SDL_Keycode key = e->key.key;
         if(key == SDLK_ESCAPE || key == SDLK_RETURN || key == SDLK_KP_ENTER){
             close();
         }
         return;
     }
-    if(e->type != SDL_MOUSEMOTION && e->type != SDL_MOUSEBUTTONDOWN && e->type != SDL_MOUSEBUTTONUP){
+    if(e->type != SDL_EVENT_MOUSE_MOTION && e->type != SDL_EVENT_MOUSE_BUTTON_DOWN && e->type != SDL_EVENT_MOUSE_BUTTON_UP){
         return;
     }
     getLogicalMouseState(&x, &y);
     gRenderQuad = true;
     hover = PANEL::inside(CLOSE, x, y);
-    if(e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT){
+    if(e->type == SDL_EVENT_MOUSE_BUTTON_DOWN && e->button.button == SDL_BUTTON_LEFT){
         if(hover){
             close();
         } else if(PANEL::inside(INPUT, x, y) && !inputs.empty()){
@@ -136,14 +136,14 @@ void MIC_BOX::handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings)
         float value = s.low + glm::clamp((x - r.x) / r.w, 0.0f, 1.0f) * (s.high - s.low);
         s.value(settings) = std::round(value / s.step) * s.step;
     }
-    if(e->type == SDL_MOUSEBUTTONUP && e->button.button == SDL_BUTTON_LEFT){
+    if(e->type == SDL_EVENT_MOUSE_BUTTON_UP && e->button.button == SDL_BUTTON_LEFT){
         dragging = -1;
     }
 }
 
 void MIC_BOX::update()
 {
-    Uint32 now = SDL_GetTicks();
+    Uint64 now = SDL_GetTicks();
     float fall = 40.0f * (now - last_update) / 1000.0f;
     last_update = now;
     // Taken even while it's closed, so that it doesn't open with an old peak

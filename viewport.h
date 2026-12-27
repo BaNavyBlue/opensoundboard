@@ -11,21 +11,22 @@
 #ifndef VIEWPORT_H
 #define VIEWPORT_H
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 
-// Starting window size for a display: SCREEN_WIDTH x SCREEN_HEIGHT scaled by
-// the display's DPI (so high density screens get a bigger window), but never
-// more than 90% of the display's usable area.
-void defaultWindowSize(int display, int *w, int *h);
+// Starting window size for the main display: SCREEN_WIDTH x SCREEN_HEIGHT, but
+// never more than 90% of the display's usable area.  Where windows are measured
+// in pixels (X11) it's scaled by the display's scale; on Wayland the desktop
+// does that itself.
+void defaultWindowSize(int *w, int *h);
 
 // Fit the GL viewport to the window.  Call once the GL context exists and
 // again whenever the window changes size.
 void updateViewport(SDL_Window *window);
 
 // Map a point in window coordinates to logical scene coordinates.
-void windowToLogical(int *x, int *y);
+void windowToLogical(float window_x, float window_y, int *x, int *y);
 
 // SDL_GetMouseState, but the position is in logical scene coordinates.
-Uint32 getLogicalMouseState(int *x, int *y);
+SDL_MouseButtonFlags getLogicalMouseState(int *x, int *y);
 
 #endif // VIEWPORT_H

@@ -63,7 +63,7 @@ class MASTER_STRIP{
         struct Meter {
             float level;        // dB
             float hold;         // dB: the segment lit at the highest recent peak
-            Uint32 hold_until;
+            Uint64 hold_until;
             bool clipped;
         };
         PANEL panel;
@@ -75,7 +75,8 @@ class MASTER_STRIP{
         bool box_wanted = false;
         int typing = -1;        // the fader whose number was clicked
         float grab = 0.0f;      // from the mouse to the middle of the knob
-        Uint32 last_update = 0;
+        float scrolled = 0.0f;      // part of a step of the mouse wheel
+        Uint64 last_update = 0;
 };
 
 #endif // MASTER_STRIP_H

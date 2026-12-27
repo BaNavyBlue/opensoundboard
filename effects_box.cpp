@@ -63,19 +63,19 @@ void EFFECTS_BOX::open()
 bool EFFECTS_BOX::handleEvent(SDL_Event *e, int &x, int &y, ECHO_SETTINGS &settings)
 {
     bool close = false;
-    if(e->type == SDL_KEYDOWN){
-        SDL_Keycode key = e->key.keysym.sym;
+    if(e->type == SDL_EVENT_KEY_DOWN){
+        SDL_Keycode key = e->key.key;
         close = key == SDLK_ESCAPE || key == SDLK_RETURN || key == SDLK_KP_ENTER;
-    } else if(e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP){
+    } else if(e->type == SDL_EVENT_MOUSE_MOTION || e->type == SDL_EVENT_MOUSE_BUTTON_DOWN || e->type == SDL_EVENT_MOUSE_BUTTON_UP){
         getLogicalMouseState(&x, &y);
         gRenderQuad = true;
-        bool left = e->type != SDL_MOUSEMOTION && e->button.button == SDL_BUTTON_LEFT;
+        bool left = e->type != SDL_EVENT_MOUSE_MOTION && e->button.button == SDL_BUTTON_LEFT;
         hover = PANEL::inside(DEFAULTS, x, y) ? 1 : PANEL::inside(CLOSE, x, y) ? 2 : 0;
         if(dragging < 0 && !PANEL::inside(BOX, x, y)){
             // A right click would open a button's window on top of this
-            return e->type == SDL_MOUSEBUTTONDOWN && !left;
+            return e->type == SDL_EVENT_MOUSE_BUTTON_DOWN && !left;
         }
-        if(e->type == SDL_MOUSEBUTTONDOWN && left){
+        if(e->type == SDL_EVENT_MOUSE_BUTTON_DOWN && left){
             if(hover == 1){
                 settings = ECHO_SETTINGS();
             }
@@ -96,7 +96,7 @@ bool EFFECTS_BOX::handleEvent(SDL_Event *e, int &x, int &y, ECHO_SETTINGS &setti
             float value = s.low + glm::clamp((x - r.x) / r.w, 0.0f, 1.0f) * (s.high - s.low);
             settings.*s.value = glm::clamp(std::round(value / s.step) * s.step, s.low, s.high);
         }
-        if(e->type == SDL_MOUSEBUTTONUP && left){
+        if(e->type == SDL_EVENT_MOUSE_BUTTON_UP && left){
             dragging = -1;
         }
     }

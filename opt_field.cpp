@@ -321,7 +321,7 @@ void OPT_FIELD::bounding_box()
 void OPT_FIELD::handleEvent( SDL_Event* e, int &x, int &y )
 {
 	//If mouse event happened
-	if( e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP )
+	if( e->type == SDL_EVENT_MOUSE_MOTION || e->type == SDL_EVENT_MOUSE_BUTTON_DOWN || e->type == SDL_EVENT_MOUSE_BUTTON_UP )
 	{
 		//Get mouse position
 		//int x, y;
@@ -385,14 +385,14 @@ void OPT_FIELD::handleEvent( SDL_Event* e, int &x, int &y )
 			//Set mouse over sprite
 			switch( e->type )
 			{
-				case SDL_MOUSEMOTION:
+				case SDL_EVENT_MOUSE_MOTION:
                 if(dragging){
                     slide(x);
                 }
 				//mCurrentSprite = BUTTON_SPRITE_MOUSE_OVER_MOTION;
 				break;
 			    
-				case SDL_MOUSEBUTTONDOWN:
+				case SDL_EVENT_MOUSE_BUTTON_DOWN:
 	
                 if(e->button.button == SDL_BUTTON_LEFT){
                     if(TYPE == EXIT){
@@ -419,7 +419,7 @@ void OPT_FIELD::handleEvent( SDL_Event* e, int &x, int &y )
                 }
 				break;
 				
-				case SDL_MOUSEBUTTONUP:
+				case SDL_EVENT_MOUSE_BUTTON_UP:
                 if(e->button.button == SDL_BUTTON_LEFT){
                     dragging = false;
                 }
