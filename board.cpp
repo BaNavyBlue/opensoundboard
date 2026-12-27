@@ -38,16 +38,6 @@ BOARD::BOARD(SDL_Window *in_window, FONT &in_font) : window(in_window), run_fold
     apply_settings();
     master_strip.set_fader(settings.master);
     master_strip.set_mic_fader(settings.mic_level);
-
-    std::string background_message;
-    if(!background.set(settings.background, background_message)){
-        // Keep the setting: the picture may be on a drive that isn't there now
-        printf("%s\n", background_message.c_str());
-        show_status(background_message, false);
-        if(settings.background != BACKGROUND_PIPES){
-            background.set(BACKGROUND_PIPES, background_message);
-        }
-    }
 }
 
 void BOARD::make_buttons()
@@ -147,6 +137,16 @@ void BOARD::start_sound()
     };
     // First, since sounds are loaded at the output's rate
     settings = load_settings();
+    // The picture, before the button theme, which may take its colors
+    std::string background_message, unused;
+    bool background_ok = background.set(settings.background, background_message);
+    if(!background_ok){
+        // Keep the setting: the picture may be on a drive that isn't there now
+        printf("%s\n", background_message.c_str());
+        if(settings.background != BACKGROUND_PIPES){
+            background.set(BACKGROUND_PIPES, unused);
+        }
+    }
     // The button theme, before the layout, whose buttons take its colors
     std::string theme_message;
     bool theme_ok = use_theme(settings.theme, theme_message);   // if not, keep the setting, as with the background
@@ -177,6 +177,9 @@ void BOARD::start_sound()
     if(!theme_ok){
         show_status(theme_message, false);
     }
+    if(!background_ok){
+        show_status(background_message, false);
+    }
 }
 
 // ---- What the events do ----
@@ -192,10 +195,27 @@ void BOARD::show_status(const std::string &message, bool ok)
 bool BOARD::use_theme(const std::string &path, std::string &message)
 {
     std::vector<glm::vec3> colors;
-    bool ok = load_theme(path, colors, message);
+    bool ok;
+    if(path == THEME_PICTURE){
+        colors = background.button_colors();
+        ok = !colors.empty();
+        message = ok ? "Button colors from the background picture" : "There's no background picture to take colors from";
+    } else {
+        ok = load_theme(path, colors, message);
+    }
     printf("%s\n", message.c_str());
     if(ok){
         change_theme(button_vec, colors);
+    }
+    return ok;
+}
+
+bool BOARD::use_background(const std::string &choice, std::string &message)
+{
+    bool ok = background.set(choice, message);
+    if(ok && settings.theme == THEME_PICTURE && choice != BACKGROUND_NONE){
+        std::string theme_message;
+        use_theme(settings.theme, theme_message);
     }
     return ok;
 }
@@ -314,7 +334,7 @@ void BOARD::take_dialog_result(const FileDialogResult &result)
     else if( result.chosen && result.purpose == PICTURE )
     {
         std::string message;
-        bool ok = background.set( result.path, message );
+        bool ok = use_background( result.path, message );
         if( ok )
         {
             settings.background = result.path;
@@ -605,13 +625,17 @@ void BOARD::settings_box_event(SDL_Event &e)
         if( settings.background != picture )
         {
             std::string message;
-            bool ok = background.set( settings.background, message );
+            bool ok = use_background( settings.background, message );
             show_status( message, ok );
         }
         if( settings.theme != theme )
         {
             std::string message;
             bool ok = use_theme( settings.theme, message );
+            if( !ok && settings.theme == THEME_PICTURE )
+            {
+                settings.theme = theme;     // no picture: the old one stays
+            }
             show_status( message, ok );
         }
     }
@@ -621,6 +645,13 @@ void BOARD::settings_box_event(SDL_Event &e)
         // Open starts in the theme's folder, and Save suggests the theme
         bool save = theme_dialog == THEME_SAVE;
         std::string path = settings.theme.empty() ? THEME_DEFAULT : settings.theme;
+        if( path == THEME_PICTURE )
+        {
+            // Named after the picture, but not over the pipes theme that's there
+            std::string name = settings.background.substr( settings.background.find_last_of('/') + 1 );
+            name = name.substr( 0, name.find_last_of('.') );
+            path = "themes/" + ( name.empty() || name == BACKGROUND_NONE ? "picture" : name ) + ".json";
+        }
         path = path[0] == '/' ? path : run_folder + path;
         if( file_dialog_open() )
         {

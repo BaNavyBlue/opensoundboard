@@ -28,6 +28,9 @@
 #include <vector>
 
 const char *const THEME_DEFAULT = "themes/rainbow.json";
+// What SETTINGS::theme is instead of a file when the colors come from the
+// background picture (picture_theme.h)
+const char *const THEME_PICTURE = "picture";
 
 // The colors in themes/rainbow.json: for when there's no theme to be had, and
 // what layouts from before there were themes started with

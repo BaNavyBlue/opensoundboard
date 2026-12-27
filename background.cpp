@@ -1,4 +1,5 @@
 #include "background.h"
+#include "picture_theme.h"
 
 #include <stb_image.h>          // built in sb.cpp
 
@@ -35,15 +36,22 @@ bool BACKGROUND::set(const std::string &choice, std::string &message)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glBindTexture(GL_TEXTURE_2D, 0);
+        small = shrink_picture(pixels, width, height);
         stbi_image_free(pixels);
         shape = (float)width / height;
         message = "Background: " + name;
     } else {
+        small.clear();
         message = "No background";
     }
     glDeleteTextures(1, &texture);      // does nothing for 0
     texture = made;
     return true;
+}
+
+std::vector<glm::vec3> BACKGROUND::button_colors() const
+{
+    return picture_theme(small);
 }
 
 void BACKGROUND::draw(const MOUSE_LIGHT &light, float brightness)

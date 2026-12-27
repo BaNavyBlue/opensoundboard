@@ -35,7 +35,7 @@ class BOARD{
         // ---- Setting up, in this order ----
         void make_buttons();
         void place_esc_window();
-        void start_sound();             // the settings, the theme, the output and the layout
+        void start_sound();             // the settings, the picture, the theme, the output and the layout
 
         // ---- Events ----
         void handle_event(SDL_Event &e);
@@ -64,6 +64,8 @@ class BOARD{
         // The line at the bottom
         void show_status(const std::string &message, bool ok);
         bool use_theme(const std::string &path, std::string &message);
+        // Change the picture, and the buttons' colors if they come from it
+        bool use_background(const std::string &choice, std::string &message);
         void apply_settings();
         void color_button(glm::vec3 color);     // or the text the color box is for
         // Files under the board's folder get a relative path, so layouts and

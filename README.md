@@ -137,6 +137,10 @@ A button theme is a file with a color for every button.  Two come with the board
 folder: rainbow.json, which it starts with, and pipes.json, which goes with the picture of the pipes.
 Button theme in SETTINGS shows the one in use: click it to pick another file.
 
+Match, next to it, takes the colors from the background picture instead: up to six that stand out
+in it, darkened to suit the buttons.  They change with the picture.  To keep them, or to use them as
+a start for your own, click Save... .
+
 To make your own, color the buttons the way you want them (right click, Color) and click Save... next
 to it.  Save it over the old file to change that theme, or under a new name.  They can also be edited
 by hand: themes.h describes the format.

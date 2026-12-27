@@ -70,9 +70,11 @@ int background_chosen(const SETTINGS &settings)
     return settings.background == BACKGROUND_PIPES ? 0 : settings.background == BACKGROUND_NONE ? 2 : 1;
 }
 
-// Row 9: the button theme, and saving the board's colors as one
-const Rect THEME_FILE  = { CONTROL_X,       row_y(9), 202, 36 };
-const Rect THEME_STORE = { CONTROL_X + 208, row_y(9),  98, 36 };
+// Row 9: the button theme, from a file or matched to the picture, and saving the board's
+// colors as one
+const Rect THEME_FILE  = { CONTROL_X,       row_y(9), 140, 36 };
+const Rect THEME_MATCH = { CONTROL_X + 146, row_y(9),  76, 36 };
+const Rect THEME_STORE = { CONTROL_X + 228, row_y(9),  78, 36 };
 
 // Row 10: the text colors
 const struct { const char *name; COLOR_USE use; glm::vec3 SETTINGS::*value; } TEXTS[] = {
@@ -187,6 +189,8 @@ bool SETTINGS_BOX::handleEvent(SDL_Event *e, int &x, int &y, SETTINGS &settings)
             }
             if(PANEL::inside(THEME_FILE, x, y)){
                 pick_theme = THEME_LOAD;
+            } else if(PANEL::inside(THEME_MATCH, x, y)){
+                settings.theme = THEME_PICTURE;
             } else if(PANEL::inside(THEME_STORE, x, y)){
                 pick_theme = THEME_SAVE;
             }
@@ -259,12 +263,15 @@ void SETTINGS_BOX::draw(const SETTINGS &settings)
         centered(BACKGROUNDS[i], r);
     }
     panel.text("Button theme", LABEL_X, row_y(9) + 25, SCALE);
-    std::string theme = utf8_to_latin1(theme_name(settings.theme)) + "...";
+    bool match = settings.theme == THEME_PICTURE;
+    std::string theme = match ? "File..." : utf8_to_latin1(theme_name(settings.theme)) + "...";
     while(theme.size() > 4 && panel.width(theme) * SCALE > THEME_FILE.w - 16){
         theme.erase(theme.size() - 4, 1);       // too long: the end of the name goes
     }
-    panel.framed(THEME_FILE, 2, PANEL_EDGE, dark);
+    panel.framed(THEME_FILE, 2, PANEL_EDGE, match ? dark : CHOSEN);
     centered(theme, THEME_FILE);
+    panel.framed(THEME_MATCH, 2, PANEL_EDGE, match ? CHOSEN : dark);
+    centered("Match", THEME_MATCH);
     panel.framed(THEME_STORE, 2, PANEL_EDGE, dark);
     centered("Save...", THEME_STORE);
     panel.text("Text color", LABEL_X, row_y(10) + 25, SCALE);
