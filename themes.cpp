@@ -3,6 +3,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
 
@@ -99,8 +100,14 @@ bool save_theme(const std::string &path, const std::vector<glm::vec3> &colors, s
     std::ofstream out(temp, std::ios::binary | std::ios::trunc);
     out << text;
     out.close();
-    if(!out || std::rename(temp.c_str(), path.c_str()) != 0){
-        message = "Can't save the theme " + name + ": " + (errno != 0 ? strerror(errno) : "write failed");
+    std::error_code error;
+    if(!out){
+        error.assign(errno != 0 ? errno : EIO, std::generic_category());
+    } else {
+        std::filesystem::rename(temp, path, error);     // replaces it on Windows too
+    }
+    if(error){
+        message = "Can't save the theme " + name + ": " + error.message();
         std::remove(temp.c_str());
         return false;
     }

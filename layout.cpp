@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cerrno>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <set>
 #include <nlohmann/json.hpp>
@@ -214,9 +215,12 @@ bool save_layout(const std::vector<BUTTON> &buttons, const std::string &path, st
             return false;
         }
     }
-    if(std::rename(temp.c_str(), path.c_str()) != 0){
-        message = "Can't save " + name + ": " + strerror(errno);
-        printf("Can't rename %s to %s: %s\n", temp.c_str(), path.c_str(), strerror(errno));
+    // Not std::rename(): on Windows that won't replace a file
+    std::error_code error;
+    std::filesystem::rename(temp, path, error);
+    if(error){
+        message = "Can't save " + name + ": " + error.message();
+        printf("Can't rename %s to %s: %s\n", temp.c_str(), path.c_str(), error.message().c_str());
         std::remove(temp.c_str());
         return false;
     }
